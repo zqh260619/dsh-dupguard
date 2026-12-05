@@ -193,6 +193,9 @@ const DICT = {
   noticeDismiss: '不发送',
   noticeOpen: '打开该会话',
   sessionGuardView: '查看本会话状态',
+  sessionGuardShort: '会话守卫',
+  sessionGuardStatusButton: '状态',
+  sessionGuardModalClose: '关闭',
   sessionGuardTitle: '本会话重复守卫',
   sessionGuardActive: '运行中',
   sessionGuardDisabled: '已临时关闭',
@@ -566,8 +569,8 @@ async function main() {
 
   const harness = createHarness()
   plugin.apply(harness.ctx)
-  // 现在注册三个槽位：设置分节 + 会话底部状态入口 + 截停通知浮层。
-  assert.strictEqual(harness.registrations.length, 3, '应注册 settings.section、conversation.composer.dock 与 shell.overlay 三个槽位')
+  // 现在注册三个槽位：设置分节 + 会话标题栏入口 + 截停通知浮层。
+  assert.strictEqual(harness.registrations.length, 3, '应注册 settings.section、conversation.session.header.actions 与 shell.overlay 三个槽位')
   entry = harness.registrations.find((item) => item.options.name === 'settings.section')
   assert.ok(entry !== undefined, '应注册 settings.section 槽位，实际：' +
     harness.registrations.map((item) => item.options.name).join(','))
@@ -575,10 +578,10 @@ async function main() {
   assert.ok(noticeEntry !== undefined, '应注册 shell.overlay 截停通知浮层')
   assert.strictEqual(noticeEntry.options.id, 'dupguard-stop-notice')
   assert.strictEqual(typeof noticeEntry.component, 'function', '浮层应有组件')
-  const userActionsEntry = harness.registrations.find((item) => item.options.name === 'conversation.composer.dock')
-  assert.ok(userActionsEntry !== undefined, '应注册会话底部状态入口')
+  const userActionsEntry = harness.registrations.find((item) => item.options.name === 'conversation.session.header.actions')
+  assert.ok(userActionsEntry !== undefined, '应注册会话标题栏状态入口')
   assert.strictEqual(userActionsEntry.options.id, 'dupguard-session-guard')
-  assert.strictEqual(typeof userActionsEntry.component, 'function', '用户消息入口应有组件')
+  assert.strictEqual(typeof userActionsEntry.component, 'function', '会话标题栏入口应有组件')
   assert.strictEqual(entry.options.name, 'settings.section')
   assert.strictEqual(entry.options.id, 'dupguard')
   assert.strictEqual(entry.options.order, 25)
@@ -588,7 +591,7 @@ async function main() {
 
   // C0.5：用户消息下的本会话状态/临时关闭入口。
   {
-    const userActionsEntry = harness.registrations.find((item) => item.options.name === 'conversation.composer.dock')
+    const userActionsEntry = harness.registrations.find((item) => item.options.name === 'conversation.session.header.actions')
     const requests = []
     const previousFetch = global.fetch
     let disabled = false
@@ -638,27 +641,29 @@ async function main() {
       const injected = userActionsEntry.options.inject('sess-user-actions')
       remount()
       let tree = render(userActionsEntry.component, { ...injected, sessionId: 'sess-user-actions', messageId: 'msg-1' })
-      assert.ok(buttonByText(tree, DICT.sessionGuardView) !== undefined, '用户消息下应有查看本会话状态入口')
+      assert.ok(textOf(tree).includes(DICT.sessionGuardShort), '会话标题栏应显示守卫入口')
       await settle()
       tree = render(userActionsEntry.component, { ...injected, sessionId: 'sess-user-actions', messageId: 'msg-1' })
-      assert.ok(buttonByText(tree, DICT.sessionGuardDisable) !== undefined, '应提供临时关闭本会话守卫')
-      buttonByText(tree, DICT.sessionGuardView).props.onClick()
+      const switchButton = collect(tree, (node) => node.type === 'button' && node.props.role === 'switch')[0]
+      assert.ok(switchButton !== undefined, '应提供本会话守卫开关')
+      assert.strictEqual(switchButton.props['aria-checked'], true, '默认应为开启')
+      buttonByText(tree, DICT.sessionGuardStatusButton).props.onClick()
       await settle()
       tree = render(userActionsEntry.component, { ...injected, sessionId: 'sess-user-actions', messageId: 'msg-1' })
       const text = textOf(tree)
-      assert.ok(text.includes(DICT.sessionGuardTitle), '展开后应显示本会话状态标题')
+      assert.ok(text.includes(DICT.sessionGuardTitle), '弹窗应显示本会话状态标题')
       assert.ok(text.includes('阈值 10（分段表）｜检测窗口 12000｜最大单元 1000'), '应显示当前生效参数')
       assert.ok(text.includes(DICT.sessionGuardNote), '应提示仅本会话有效')
-      const toggle = buttonByText(tree, DICT.sessionGuardDisable)
+      const toggle = collect(tree, (node) => node.type === 'button' && node.props.role === 'switch')[0]
       toggle.props.onClick()
       await settle()
       tree = render(userActionsEntry.component, { ...injected, sessionId: 'sess-user-actions', messageId: 'msg-1' })
-      assert.ok(buttonByText(tree, DICT.sessionGuardEnable) !== undefined, '关闭后应提供恢复入口')
-      assert.ok(textOf(tree).includes(DICT.sessionGuardDisabled), '状态面板应显示已临时关闭')
+      assert.strictEqual(collect(tree, (node) => node.type === 'button' && node.props.role === 'switch')[0].props['aria-checked'], false, '关闭后开关应为关闭')
+      assert.ok(textOf(tree).includes(DICT.sessionGuardDisabled), '弹窗应显示已临时关闭')
       const post = requests.find((request) => request.init !== undefined && request.init.method === 'POST')
       assert.ok(post !== undefined, '切换应 POST 会话状态路由')
       assert.strictEqual(JSON.parse(String(post.init.body)).disabled, true, '应请求临时关闭')
-      ok('会话底部状态入口：查看本会话状态 + 临时关闭/恢复（共享会话状态）')
+      ok('会话标题栏入口：守卫开关 + 状态弹窗（共享会话状态）')
     } finally {
       global.fetch = previousFetch
     }

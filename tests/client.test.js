@@ -566,8 +566,8 @@ async function main() {
 
   const harness = createHarness()
   plugin.apply(harness.ctx)
-  // 现在注册三个槽位：设置分节 + 用户消息状态入口（旧版回退到 user.before）+ 截停通知浮层。
-  assert.strictEqual(harness.registrations.length, 3, '应注册 settings.section、用户消息状态入口与 shell.overlay 三个槽位')
+  // 现在注册三个槽位：设置分节 + 会话底部状态入口 + 截停通知浮层。
+  assert.strictEqual(harness.registrations.length, 3, '应注册 settings.section、conversation.composer.dock 与 shell.overlay 三个槽位')
   entry = harness.registrations.find((item) => item.options.name === 'settings.section')
   assert.ok(entry !== undefined, '应注册 settings.section 槽位，实际：' +
     harness.registrations.map((item) => item.options.name).join(','))
@@ -575,9 +575,9 @@ async function main() {
   assert.ok(noticeEntry !== undefined, '应注册 shell.overlay 截停通知浮层')
   assert.strictEqual(noticeEntry.options.id, 'dupguard-stop-notice')
   assert.strictEqual(typeof noticeEntry.component, 'function', '浮层应有组件')
-  const userActionsEntry = harness.registrations.find((item) => item.options.name === 'conversation.chat.user.before')
-  assert.ok(userActionsEntry !== undefined, '应注册用户消息状态入口')
-  assert.strictEqual(typeof userActionsEntry.options.select, 'function', '旧版回退应使用 chain select')
+  const userActionsEntry = harness.registrations.find((item) => item.options.name === 'conversation.composer.dock')
+  assert.ok(userActionsEntry !== undefined, '应注册会话底部状态入口')
+  assert.strictEqual(userActionsEntry.options.id, 'dupguard-session-guard')
   assert.strictEqual(typeof userActionsEntry.component, 'function', '用户消息入口应有组件')
   assert.strictEqual(entry.options.name, 'settings.section')
   assert.strictEqual(entry.options.id, 'dupguard')
@@ -588,7 +588,7 @@ async function main() {
 
   // C0.5：用户消息下的本会话状态/临时关闭入口。
   {
-    const userActionsEntry = harness.registrations.find((item) => item.options.name === 'conversation.chat.user.before')
+    const userActionsEntry = harness.registrations.find((item) => item.options.name === 'conversation.composer.dock')
     const requests = []
     const previousFetch = global.fetch
     let disabled = false
@@ -658,7 +658,7 @@ async function main() {
       const post = requests.find((request) => request.init !== undefined && request.init.method === 'POST')
       assert.ok(post !== undefined, '切换应 POST 会话状态路由')
       assert.strictEqual(JSON.parse(String(post.init.body)).disabled, true, '应请求临时关闭')
-      ok('用户消息状态入口：查看本会话状态 + 临时关闭/恢复（共享会话状态）')
+      ok('会话底部状态入口：查看本会话状态 + 临时关闭/恢复（共享会话状态）')
     } finally {
       global.fetch = previousFetch
     }

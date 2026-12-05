@@ -20,7 +20,7 @@ const os = require('node:os')
 const path = require('node:path')
 
 const { createStopLogger, createAllowLogger, createFillerLogger, resolveLogFile, resolveAllowLogFile, resolveFillerLogFile, resolveRedacted, clearLogFiles } = require('../lib/stop-log.js')
-const { readRecentLogs, readTailReport } = require('../lib/log-reader.js')
+const { readRecentLogs, readTailReport, readSessionHistory } = require('../lib/log-reader.js')
 const plugin = require('../lib/index.js')
 const { makeCtx, makeUpstream, textChunks } = require('./helpers/host-harness.cjs')
 const { createReport } = require('./helpers/report.cjs')
@@ -103,6 +103,33 @@ async function main() {
     assert.strictEqual(resolveRedacted({ DSH_DUPGUARD_STOP_LOG_REDACT: '0' }), false, 'REDACT=0 关闭脱敏（记录完整内容）')
     assert.strictEqual(resolveRedacted({ DSH_DUPGUARD_STOP_LOG_REDACT: 'off' }), false, 'REDACT=off 关闭脱敏')
     assert.strictEqual(resolveRedacted({}), true, '默认脱敏（隐私优先）')
+  })
+
+  await test('会话历史回填：从 JSONL 恢复最近截停与填充词密度', () => {
+    const home = tmpDir()
+    const env = { DSH_HOME: home }
+    const stopFile = resolveLogFile(env)
+    const fillerFile = resolveFillerLogFile(env)
+    fs.mkdirSync(path.dirname(stopFile), { recursive: true })
+    fs.writeFileSync(stopFile, JSON.stringify({
+      time: '2026-12-06T00:00:00.000Z', sessionId: 'sess-history', decision: 'auto', count: 12,
+    }) + '\n', 'utf8')
+    fs.writeFileSync(fillerFile, JSON.stringify({
+      time: '2026-12-06T00:00:01.000Z', sessionId: 'sess-history', kind: 'filler',
+      hits: [{ pattern: 'hmm', count: 10 }], hitsCount: 1, rate: 20, observedChars: 500, windowChars: 12000,
+    }) + '\n', 'utf8')
+    const history = readSessionHistory('sess-history', {
+      env,
+      runtime: { persistStopLog: true, reasoningFillerThresholdPerK: 40 },
+    })
+    assert.strictEqual(history.lastEvent.kind, 'filler', '较新的填充词事件应作为最近事件')
+    assert.strictEqual(history.lastEvent.count, 1)
+    assert.strictEqual(history.fillerSample.rate, 20, '密度应按命中数/观察字符 × 1000 计算')
+    assert.strictEqual(history.fillerSample.thresholdPerK, 40)
+    assert.strictEqual(history.fillerSample.observedChars, 500)
+    const missing = readSessionHistory('sess-missing', { env, runtime: { persistStopLog: true } })
+    assert.strictEqual(missing.lastEvent, null)
+    assert.strictEqual(missing.fillerSample, null)
   })
 
   await test('写入 JSONL：字段完整、params 为命中时快照', () => {
@@ -535,8 +562,9 @@ async function main() {
       const redacted = readRecords(path.join(dir, 'fillers.jsonl'))[0]
       assert.strictEqual(redacted.kind, 'filler')
       assert.strictEqual(redacted.redacted, true)
-      assert.strictEqual(redacted.hits, null)
-      assert.strictEqual(redacted.hitsCount, 2)
+    assert.strictEqual(redacted.hits, null)
+    assert.strictEqual(redacted.hitsCount, 2)
+    assert.strictEqual(Math.round(redacted.rate * 1000) / 1000, 7.857, '脱敏记录仍应保留可计算的填充词密度')
       assert.strictEqual(redacted.sessionTitle, null)
       assert.strictEqual(redacted.windowChars, 3200)
       assert.strictEqual(redacted.observedChars, 2800)

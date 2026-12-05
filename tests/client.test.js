@@ -192,6 +192,25 @@ const DICT = {
   noticeSend: '发送继续指令',
   noticeDismiss: '不发送',
   noticeOpen: '打开该会话',
+  sessionGuardView: '查看本会话状态',
+  sessionGuardTitle: '本会话重复守卫',
+  sessionGuardActive: '运行中',
+  sessionGuardDisabled: '已临时关闭',
+  sessionGuardDisable: '临时关闭本会话守卫',
+  sessionGuardEnable: '恢复本会话守卫',
+  sessionGuardModeSimple: '简单',
+  sessionGuardModeTable: '分段表',
+  sessionGuardModeModule: '高级',
+  sessionGuardRuntime: '阈值 {threshold}（{mode}）｜检测窗口 {window}｜最大单元 {maxUnit}',
+  sessionGuardLastStop: '最近截停：{time}',
+  sessionGuardLastFiller: '最近填充词提醒：{time}',
+  sessionGuardNoEvents: '本会话暂无截停或填充词提醒',
+  sessionGuardNote: '仅本会话有效；DSH 重启后恢复默认。',
+  sessionGuardLoading: '读取中…',
+  sessionGuardBusy: '处理中…',
+  sessionGuardUnavailable: '本会话状态通道不可用。',
+  sessionGuardFailed: '操作失败：',
+  sessionGuardClose: '关闭状态',
   noticeSending: '正在发送…',
   noticeEmptyUnit: '（空字符串/纯空白）',
   noticeDecisionTitle: '检测到疑似复读（输出继续）',
@@ -547,8 +566,8 @@ async function main() {
 
   const harness = createHarness()
   plugin.apply(harness.ctx)
-  // 现在注册两个槽位：设置分节 + 截停通知浮层（shell.overlay，root 作用域）。
-  assert.strictEqual(harness.registrations.length, 2, '应注册 settings.section 与 shell.overlay 两个槽位')
+  // 现在注册三个槽位：设置分节 + 用户消息状态入口 + 截停通知浮层。
+  assert.strictEqual(harness.registrations.length, 3, '应注册 settings.section、conversation.chat.user-actions 与 shell.overlay 三个槽位')
   entry = harness.registrations.find((item) => item.options.name === 'settings.section')
   assert.ok(entry !== undefined, '应注册 settings.section 槽位，实际：' +
     harness.registrations.map((item) => item.options.name).join(','))
@@ -556,12 +575,94 @@ async function main() {
   assert.ok(noticeEntry !== undefined, '应注册 shell.overlay 截停通知浮层')
   assert.strictEqual(noticeEntry.options.id, 'dupguard-stop-notice')
   assert.strictEqual(typeof noticeEntry.component, 'function', '浮层应有组件')
+  const userActionsEntry = harness.registrations.find((item) => item.options.name === 'conversation.chat.user-actions')
+  assert.ok(userActionsEntry !== undefined, '应注册用户消息状态入口')
+  assert.strictEqual(userActionsEntry.options.id, 'dupguard-session-actions')
+  assert.strictEqual(typeof userActionsEntry.component, 'function', '用户消息入口应有组件')
   assert.strictEqual(entry.options.name, 'settings.section')
   assert.strictEqual(entry.options.id, 'dupguard')
   assert.strictEqual(entry.options.order, 25)
   assert.strictEqual(typeof entry.options.label, 'function')
   assert.strictEqual(entry.options.label(), 'nav', 'label 应为注册时本地化的文本 thunk')
   ok('settings.section 槽位注册（id/order/label）')
+
+  // C0.5：用户消息下的本会话状态/临时关闭入口。
+  {
+    const userActionsEntry = harness.registrations.find((item) => item.options.name === 'conversation.chat.user-actions')
+    const requests = []
+    const previousFetch = global.fetch
+    let disabled = false
+    global.fetch = async (url, init) => {
+      requests.push({ url: String(url), init })
+      const method = init !== undefined && init.method !== undefined ? init.method : 'GET'
+      if (method === 'GET') {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            ok: true,
+            sessionId: 'sess-user-actions',
+            disabled,
+            lastEvent: null,
+            runtime: {
+              threshold: 10,
+              thresholdMode: 'table',
+              detectionWindow: 12000,
+              maxUnitLength: 1000,
+              monitorReasoningFillers: true,
+            },
+          }),
+        }
+      }
+      const body = JSON.parse(String(init.body))
+      disabled = body.disabled === true
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          ok: true,
+          sessionId: body.sessionId,
+          disabled,
+          lastEvent: null,
+          runtime: {
+            threshold: 10,
+            thresholdMode: 'table',
+            detectionWindow: 12000,
+            maxUnitLength: 1000,
+            monitorReasoningFillers: true,
+          },
+        }),
+      }
+    }
+    try {
+      const injected = userActionsEntry.options.inject('sess-user-actions')
+      remount()
+      let tree = render(userActionsEntry.component, { ...injected, sessionId: 'sess-user-actions', messageId: 'msg-1' })
+      assert.ok(buttonByText(tree, DICT.sessionGuardView) !== undefined, '用户消息下应有查看本会话状态入口')
+      await settle()
+      tree = render(userActionsEntry.component, { ...injected, sessionId: 'sess-user-actions', messageId: 'msg-1' })
+      assert.ok(buttonByText(tree, DICT.sessionGuardDisable) !== undefined, '应提供临时关闭本会话守卫')
+      buttonByText(tree, DICT.sessionGuardView).props.onClick()
+      await settle()
+      tree = render(userActionsEntry.component, { ...injected, sessionId: 'sess-user-actions', messageId: 'msg-1' })
+      const text = textOf(tree)
+      assert.ok(text.includes(DICT.sessionGuardTitle), '展开后应显示本会话状态标题')
+      assert.ok(text.includes('阈值 10（分段表）｜检测窗口 12000｜最大单元 1000'), '应显示当前生效参数')
+      assert.ok(text.includes(DICT.sessionGuardNote), '应提示仅本会话有效')
+      const toggle = buttonByText(tree, DICT.sessionGuardDisable)
+      toggle.props.onClick()
+      await settle()
+      tree = render(userActionsEntry.component, { ...injected, sessionId: 'sess-user-actions', messageId: 'msg-1' })
+      assert.ok(buttonByText(tree, DICT.sessionGuardEnable) !== undefined, '关闭后应提供恢复入口')
+      assert.ok(textOf(tree).includes(DICT.sessionGuardDisabled), '状态面板应显示已临时关闭')
+      const post = requests.find((request) => request.init !== undefined && request.init.method === 'POST')
+      assert.ok(post !== undefined, '切换应 POST 会话状态路由')
+      assert.strictEqual(JSON.parse(String(post.init.body)).disabled, true, '应请求临时关闭')
+      ok('用户消息状态入口：查看本会话状态 + 临时关闭/恢复（共享会话状态）')
+    } finally {
+      global.fetch = previousFetch
+    }
+  }
 
   props = entry.options.inject()
   assert.strictEqual(props.api, undefined, 'props 不应再暴露 connection.api')

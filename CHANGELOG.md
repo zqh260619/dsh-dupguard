@@ -2,6 +2,13 @@
 
 本文件遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [未发布]
+
+### Added
+
+- 用户消息下新增「查看本会话状态」和「临时关闭本会话守卫」入口（依赖 DSH `0.2.3-alpha.4+` 的 `conversation.chat.user-actions` Slot）。
+- 宿主新增会话级临时状态路由：只保存在当前宿主进程内，关闭后旁路该会话的检测，DSH 重启后恢复；状态面板可查看生效参数、最近截停/填充词提醒。
+
 ## [1.16.2] - 2026-11-19
 
 ### Changed

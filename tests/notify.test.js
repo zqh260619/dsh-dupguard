@@ -560,6 +560,85 @@ async function testLogRoute() {
   ok('日志路由：GET/limit 接线、非 GET 405、无读取器 503、清空日志 200/503')
 }
 
+// ---- T7b：会话级临时状态路由 + 守卫旁路 ---------------------------------------
+async function testSessionStateRoute() {
+  const notifier = notify.createStopNotifier()
+  let disabled = false
+  const options = {
+    readSessionState: (sessionId) => ({
+      sessionId,
+      disabled,
+      lastEvent: null,
+      runtime: { threshold: 10, thresholdMode: 'table', detectionWindow: 12000, maxUnitLength: 1000, monitorReasoningFillers: true },
+    }),
+    setSessionDisabled: (sessionId, next) => {
+      disabled = next === true
+      return options.readSessionState(sessionId)
+    },
+  }
+
+  let http = fakeHttp('GET', notify.NOTIFY_PREFIX + 'session-state?sessionId=sess-state')
+  await notify.handleNotifyRequest({}, notifier, http.request, http.response, options)
+  assert.strictEqual(http.response.status, 200, 'GET 会话状态应返回 200')
+  assert.strictEqual(JSON.parse(http.response.body).disabled, false)
+
+  http = fakeHttp('POST', notify.NOTIFY_PREFIX + 'session-state', JSON.stringify({ sessionId: 'sess-state', disabled: true }))
+  await notify.handleNotifyRequest({}, notifier, http.request, http.response, options)
+  assert.strictEqual(http.response.status, 200, 'POST 会话状态应返回 200')
+  assert.strictEqual(JSON.parse(http.response.body).disabled, true)
+  assert.strictEqual(disabled, true, 'POST 应写入会话临时状态')
+
+  for (const [label, method, url, body, expected] of [
+    ['缺少 sessionId', 'GET', notify.NOTIFY_PREFIX + 'session-state', undefined, 400],
+    ['非法 disabled', 'POST', notify.NOTIFY_PREFIX + 'session-state', JSON.stringify({ sessionId: 'sess-state', disabled: 1 }), 400],
+    ['方法不允许', 'PUT', notify.NOTIFY_PREFIX + 'session-state', undefined, 405],
+  ]) {
+    const probe = fakeHttp(method, url, body)
+    await notify.handleNotifyRequest({}, notifier, probe.request, probe.response, options)
+    assert.strictEqual(probe.response.status, expected, label + ' 应返回 ' + String(expected))
+  }
+
+  const missing = fakeHttp('GET', notify.NOTIFY_PREFIX + 'session-state?sessionId=sess-state')
+  await notify.handleNotifyRequest({}, notifier, missing.request, missing.response)
+  assert.strictEqual(missing.response.status, 503, '没有会话状态处理器时应返回 503')
+  ok('会话状态路由：读 / 写 / 参数拒绝 / 无处理器 503')
+
+  // 集成：通过路由关闭会话后，同一 sessionId 的流不再被截停。
+  const routeHost = (() => {
+    const routes = []
+    const webServer = {
+      register: (route) => {
+        routes.push(route)
+        return () => {}
+      },
+    }
+    const harness = makeCtx({ webServer })
+    require(path.join(__dirname, '..', 'lib', 'index.js')).apply(harness.ctx)
+    return { route: routes[0], listeners: harness.listeners }
+  })()
+  assert.ok(routeHost.route !== undefined, '宿主应注册 session-state 路由')
+  const disable = fakeHttp('POST', notify.NOTIFY_PREFIX + 'session-state', JSON.stringify({ sessionId: 'sess-disabled', disabled: true }))
+  await routeHost.route.handler(disable.request, disable.response)
+  assert.strictEqual(disable.response.status, 200)
+
+  const disabledStream = makeUpstream(textChunks(0, 'x'.repeat(40)))
+  for await (const _chunk of routeHost.listeners['llm/stream'](
+    { sessionId: 'sess-disabled', provider: 'test', model: 'm' },
+    () => disabledStream.iterator,
+  )) {}
+  assert.strictEqual(disabledStream.isClosed(), false, '本会话关闭后应完全旁路检测')
+
+  const enable = fakeHttp('POST', notify.NOTIFY_PREFIX + 'session-state', JSON.stringify({ sessionId: 'sess-disabled', disabled: false }))
+  await routeHost.route.handler(enable.request, enable.response)
+  const enabledStream = makeUpstream(textChunks(0, 'x'.repeat(40)))
+  for await (const _chunk of routeHost.listeners['llm/stream'](
+    { sessionId: 'sess-disabled', provider: 'test', model: 'm' },
+    () => enabledStream.iterator,
+  )) {}
+  assert.strictEqual(enabledStream.isClosed(), true, '恢复后应重新截停重复输出')
+  ok('会话级临时关闭：路由关闭后旁路检测，恢复后重新截停')
+}
+
 async function main() {
   console.log('dupguard 截停通知测试（宿主）')
   testQueue()
@@ -569,6 +648,7 @@ async function main() {
   await testRoutes()
   await testFillerNotices()
   await testLogRoute()
+  await testSessionStateRoute()
   await testEndToEnd()
   await testToggle()
   testSourceGuards()

@@ -115,6 +115,7 @@ dsh plugin --profile web add dsh-dupguard      # 把 web 换成你的 profile �
   （注入到被截停的会话）或「不发送」。详见[截停通知与继续指令](#截停通知与继续指令)。
 - **可选系统通知**（npm 常驻版，默认关闭）：打开后，**页面不在前台时**（标签页在后台、窗口最小化，或窗口失焦）被截停或思维链填充词达到提醒阈值会额外发一条**浏览器系统通知**
   （Windows 右下角 / macOS 通知中心），标题与正文都是固定文案、不含工作区与会话名；首次开启时由浏览器请求授权。
+- **会话级状态与临时关闭**（npm 常驻版；需要 DSH `0.2.3-alpha.4` 及以上的 `conversation.chat.user-actions` Slot）：每条用户消息下提供「查看本会话状态」和「临时关闭本会话守卫」。状态面板显示当前运行/关闭状态、生效的阈值/窗口/最大单元和最近一次截停或填充词提醒；临时关闭只作用于本会话，不修改全局设置，DSH 重启后自动恢复。
 - **双入口交付**：动态插件 [plugin/host.js](plugin/host.js) + npm 常驻版 [lib/index.js](lib/index.js) /
   [lib/client.js](lib/client.js)；检测算法单源维护在 [lib/engine.js](lib/engine.js)，动态入口由 `npm run build:host`
   生成，同一套用例驱动两个入口（CI 同时防「生成过期」与「行为漂移」）。

@@ -194,7 +194,7 @@ const DICT = {
   noticeOpen: '打开该会话',
   sessionGuardView: '查看本会话状态',
   sessionGuardShort: '会话守卫',
-  sessionGuardStatusButton: '状态',
+  sessionGuardStatusButton: '会话状态',
   sessionGuardModalClose: '关闭',
   sessionGuardTitle: '本会话重复守卫',
   sessionGuardActive: '运行中',
@@ -598,6 +598,7 @@ async function main() {
     const requests = []
     const previousFetch = global.fetch
     let disabled = false
+    const eventTime = new Date(2026, 11, 6, 17, 57, 53).getTime()
     global.fetch = async (url, init) => {
       requests.push({ url: String(url), init })
       const method = init !== undefined && init.method !== undefined ? init.method : 'GET'
@@ -609,7 +610,7 @@ async function main() {
             ok: true,
             sessionId: 'sess-user-actions',
             disabled,
-            lastEvent: null,
+            lastEvent: { kind: 'stop', time: eventTime, decision: 'threshold', count: 10 },
             fillerSample: { rate: 23.4, hitsCount: 5, observedChars: 214, windowChars: 12000, thresholdPerK: 40, time: 1 },
             runtime: {
               threshold: 10,
@@ -630,7 +631,7 @@ async function main() {
           ok: true,
           sessionId: body.sessionId,
           disabled,
-          lastEvent: null,
+          lastEvent: { kind: 'stop', time: eventTime, decision: 'threshold', count: 10 },
           fillerSample: { rate: 23.4, hitsCount: 5, observedChars: 214, windowChars: 12000, thresholdPerK: 40, time: 1 },
           runtime: {
             threshold: 10,
@@ -659,6 +660,7 @@ async function main() {
       assert.ok(text.includes(DICT.sessionGuardTitle), '弹窗应显示本会话状态标题')
       assert.ok(text.includes('阈值 10（分段表）｜检测窗口 12000｜最大单元 1000'), '应显示当前生效参数')
       assert.ok(text.includes('填充词密度：23.4 次/千字符'), '弹窗应显示填充词密度')
+      assert.ok(text.includes('2026-12-06 17:57:53'), '最近事件应包含日期和时分秒')
       assert.ok(text.includes(DICT.sessionGuardNote), '应提示仅本会话有效')
       const toggle = collect(tree, (node) => node.type === 'button' && node.props.role === 'switch')[0]
       toggle.props.onClick()

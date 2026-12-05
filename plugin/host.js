@@ -927,10 +927,9 @@ function countReasoningFillerOccurrences(text, pattern) {
  * 频率分母使用实际观察到的窗口长度；不足 minSample 字符时不判断。
  * @returns null 或 { hits: [{ pattern, count }], observedChars, rate }
  */
-function evaluateReasoningFillerWindow(windowText, patterns, thresholdPerK, minSample) {
+function measureReasoningFillerWindow(windowText, patterns, minSample) {
   if (typeof windowText !== 'string' || windowText.length === 0 ||
-    !Array.isArray(patterns) || patterns.length === 0 ||
-    !Number.isFinite(thresholdPerK) || thresholdPerK <= 0) {
+      !Array.isArray(patterns) || patterns.length === 0) {
     return null
   }
   const minimum = Number.isFinite(minSample) && minSample > 0 ? Math.floor(minSample) : REASONING_FILLER_MIN_SAMPLE
@@ -940,14 +939,22 @@ function evaluateReasoningFillerWindow(windowText, patterns, thresholdPerK, minS
     const count = countReasoningFillerOccurrences(windowText, pattern)
     if (count > 0) hits.push({ pattern, count })
   }
-  if (hits.length === 0) return null
   const rate = (hits.reduce((sum, hit) => sum + hit.count, 0) * 1000) / windowText.length
-  const qualified = hits
-    .map((hit) => ({ pattern: hit.pattern, count: hit.count, rate: (hit.count * 1000) / windowText.length }))
-    .filter((hit) => hit.rate >= thresholdPerK)
+  return {
+    hits: hits.map((hit) => ({ pattern: hit.pattern, count: hit.count, rate: (hit.count * 1000) / windowText.length })),
+    observedChars: windowText.length,
+    rate,
+  }
+}
+
+function evaluateReasoningFillerWindow(windowText, patterns, thresholdPerK, minSample) {
+  if (!Number.isFinite(thresholdPerK) || thresholdPerK <= 0) return null
+  const measured = measureReasoningFillerWindow(windowText, patterns, minSample)
+  if (measured === null) return null
+  const qualified = measured.hits.filter((hit) => hit.rate >= thresholdPerK)
   if (qualified.length === 0) return null
   qualified.sort((a, b) => b.count - a.count || a.pattern.localeCompare(b.pattern))
-  return { hits: qualified, observedChars: windowText.length, rate }
+  return { hits: qualified, observedChars: measured.observedChars, rate: measured.rate }
 }
 
 /** 为一次 llm/stream 调用创建守卫。
@@ -960,9 +967,10 @@ function createStreamGuard(options, runtime, hooks) {
   const hookOf = (name) => (hooks !== undefined && hooks !== null && typeof hooks[name] === 'function' ? hooks[name] : null)
   const onStop = hookOf('onStop')
   const onThreshold = hookOf('onThreshold')
-  const onThresholdSettled = hookOf('onThresholdSettled')
+    const onThresholdSettled = hookOf('onThresholdSettled')
     const onThresholdProgress = hookOf('onThresholdProgress')
     const onReasoningFiller = hookOf('onReasoningFiller')
+    const onReasoningFillerSample = hookOf('onReasoningFillerSample')
     // 会话级临时关闭：由常驻宿主提供；动态入口没有该 hook 时不启用。
     const onSessionDisabled = hookOf('isSessionDisabled')
     const sessionDisabled = () => onSessionDisabled !== null && onSessionDisabled() === true
@@ -1016,8 +1024,30 @@ function createStreamGuard(options, runtime, hooks) {
       ? runtime.reasoningFillerThresholdPerK
       : 50
     const minSample = Math.min(REASONING_FILLER_MIN_SAMPLE, windowSize)
-    const result = evaluateReasoningFillerWindow(b.fillerWindow, patterns, thresholdPerK, minSample)
-    if (result === null) return
+    const measured = measureReasoningFillerWindow(b.fillerWindow, patterns, minSample)
+    if (measured === null) return
+    if (onReasoningFillerSample !== null) {
+      try {
+        onReasoningFillerSample({
+          hits: measured.hits,
+          observedChars: measured.observedChars,
+          windowChars: windowSize,
+          thresholdPerK,
+          rate: measured.rate,
+          source: 'reasoning',
+        })
+      } catch (hookError) {
+        if (!fillerWarned) {
+          fillerWarned = true
+          console.warn('[dupguard] 思维链填充词采样钩子失败（不会影响检测与输出）：' +
+            (hookError && hookError.message ? hookError.message : String(hookError)))
+        }
+      }
+    }
+    const qualified = measured.hits.filter((hit) => hit.rate >= thresholdPerK)
+    if (qualified.length === 0) return
+    qualified.sort((a, b) => b.count - a.count || a.pattern.localeCompare(b.pattern))
+    const result = { hits: qualified, observedChars: measured.observedChars, rate: measured.rate }
     fillerAlerted = true
     const payload = {
       hits: result.hits,

@@ -205,6 +205,9 @@ const DICT = {
   sessionGuardModeTable: '分段表',
   sessionGuardModeModule: '高级',
   sessionGuardRuntime: '阈值 {threshold}（{mode}）｜检测窗口 {window}｜最大单元 {maxUnit}',
+  sessionGuardFillerDensity: '填充词密度：{rate} 次/千字符（阈值 {threshold}，观察 {observed} 字符）',
+  sessionGuardFillerNoSample: '填充词密度：暂无采样',
+  sessionGuardFillerDisabled: '填充词密度：填充词监控未开启',
   sessionGuardLastStop: '最近截停：{time}',
   sessionGuardLastFiller: '最近填充词提醒：{time}',
   sessionGuardNoEvents: '本会话暂无截停或填充词提醒',
@@ -607,6 +610,7 @@ async function main() {
             sessionId: 'sess-user-actions',
             disabled,
             lastEvent: null,
+            fillerSample: { rate: 23.4, hitsCount: 5, observedChars: 214, windowChars: 12000, thresholdPerK: 40, time: 1 },
             runtime: {
               threshold: 10,
               thresholdMode: 'table',
@@ -627,6 +631,7 @@ async function main() {
           sessionId: body.sessionId,
           disabled,
           lastEvent: null,
+          fillerSample: { rate: 23.4, hitsCount: 5, observedChars: 214, windowChars: 12000, thresholdPerK: 40, time: 1 },
           runtime: {
             threshold: 10,
             thresholdMode: 'table',
@@ -653,6 +658,7 @@ async function main() {
       const text = textOf(tree)
       assert.ok(text.includes(DICT.sessionGuardTitle), '弹窗应显示本会话状态标题')
       assert.ok(text.includes('阈值 10（分段表）｜检测窗口 12000｜最大单元 1000'), '应显示当前生效参数')
+      assert.ok(text.includes('填充词密度：23.4 次/千字符'), '弹窗应显示填充词密度')
       assert.ok(text.includes(DICT.sessionGuardNote), '应提示仅本会话有效')
       const toggle = collect(tree, (node) => node.type === 'button' && node.props.role === 'switch')[0]
       toggle.props.onClick()

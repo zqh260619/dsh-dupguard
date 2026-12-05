@@ -48,9 +48,11 @@ function chunks(text, blockType, extraParts) {
 
 async function runGuard(text, runtime, blockType) {
   const alerts = []
+  const samples = []
   const seen = []
   const guard = engine.createStreamGuard({ provider: 'test', model: 'm' }, runtime, {
     onReasoningFiller: (payload) => alerts.push(payload),
+    onReasoningFillerSample: (payload) => samples.push(payload),
   })
   const source = {
     async *[Symbol.asyncIterator]() {
@@ -61,7 +63,7 @@ async function runGuard(text, runtime, blockType) {
     },
   }
   for await (const chunk of guard(source)) void chunk
-  return { alerts, seen }
+  return { alerts, samples, seen }
 }
 
 async function main() {
@@ -80,6 +82,10 @@ async function main() {
     assert.strictEqual(engine.countReasoningFillerOccurrences('await wait wait', 'wait'), 2)
     assert.strictEqual(engine.countReasoningFillerOccurrences('hmmmm', 'hmm'), 0)
     assert.strictEqual(engine.countReasoningFillerOccurrences('hold on, hold on', 'hold on'), 2)
+    const measured = engine.measureReasoningFillerWindow('hmm ' + 'x'.repeat(240), ['hmm'], 200)
+    assert.ok(measured !== null, '样本足够时应返回测量结果')
+    assert.ok(measured.rate > 0 && measured.rate < 40, '应返回真实但低于阈值的密度')
+    assert.deepStrictEqual(measured.hits.map((hit) => hit.pattern), ['hmm'])
   })
 
   await test('频率达到阈值只提醒一次，不截停', async () => {
@@ -96,7 +102,10 @@ async function main() {
 
   await test('低于阈值/关闭开关/关闭 reasoning 均不提醒', async () => {
     const text = 'hmm '.repeat(19) + 'The parser, schema, and cache are all consistent. '.repeat(5)
-    assert.strictEqual((await runGuard(text, makeRuntime({ reasoningFillerThresholdPerK: 1000 }))).alerts.length, 0)
+    const below = await runGuard(text, makeRuntime({ reasoningFillerThresholdPerK: 1000 }))
+    assert.strictEqual(below.alerts.length, 0)
+    assert.ok(below.samples.length > 0, '低于提醒阈值也应上报当前密度采样')
+    assert.ok(below.samples[below.samples.length - 1].rate > 0, '采样率应大于 0')
     assert.strictEqual((await runGuard(text, makeRuntime({ monitorReasoningFillers: false }))).alerts.length, 0)
     assert.strictEqual((await runGuard(text, makeRuntime({ monitorReasoning: false }))).alerts.length, 0)
   })

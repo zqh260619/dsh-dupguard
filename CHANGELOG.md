@@ -2,6 +2,12 @@
 
 本文件遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [未发布]
+
+### Changed
+
+- 会话状态弹窗把填充词合计密度改为按填充词显示分项数字（`rate / 单项阈值`），达到阈值的单项标记「已达到阈值」，合计值保留；不做进度条和轮询。
+
 ## [1.16.3] - 2026-12-06
 
 ### Added

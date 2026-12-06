@@ -22,6 +22,7 @@ process.env.DSH_DUPGUARD_STOP_LOG = 'off'
 process.env.DSH_DUPGUARD_DECISION = 'off'
 const plugin = require(path.join(__dirname, '..', 'lib', 'index.js'))
 const notify = plugin.__notify
+const { createSessionState } = require(path.join(__dirname, '..', 'lib', 'session-state.js'))
 const { makeCtx, makeUpstream, textChunks } = require('./helpers/host-harness.cjs')
 
 let passed = 0
@@ -639,6 +640,38 @@ async function testSessionStateRoute() {
   ok('会话级临时关闭：路由关闭后旁路检测，恢复后重新截停')
 }
 
+function testSessionStateFillerPatterns() {
+  const state = createSessionState()
+  state.noteFillerSample('sess-patterns', {
+    rate: 23.4,
+    observedChars: 214,
+    windowChars: 12000,
+    thresholdPerK: 40,
+    hits: [
+      { pattern: 'hmm', count: 10, rate: 46.7 },
+      { pattern: 'wait', count: 3, rate: 14.0 },
+      { pattern: '', count: 2, rate: 9.3 },
+      { pattern: 'x'.repeat(100), count: 1, rate: 4.7 },
+    ],
+  })
+  const status = state.status('sess-patterns', {
+    threshold: 10,
+    thresholdMode: 'table',
+    detectionWindow: 12000,
+    maxUnitLength: 1000,
+    monitorReasoningFillers: true,
+    reasoningFillerThresholdPerK: 40,
+  })
+  assert.deepStrictEqual(status.fillerSample.patterns, [
+    { pattern: 'hmm', count: 10, rate: 46.7 },
+    { pattern: 'wait', count: 3, rate: 14.0 },
+  ], '只保存合法的分项样本')
+  assert.strictEqual(status.runtime.reasoningFillerThresholdPerK, 40)
+  status.fillerSample.patterns[0].rate = 0
+  assert.strictEqual(state.status('sess-patterns').fillerSample.patterns[0].rate, 46.7, '返回副本不应修改内部状态')
+  ok('会话状态分项：保存/过滤/返回副本')
+}
+
 async function main() {
   console.log('dupguard 截停通知测试（宿主）')
   testQueue()
@@ -647,9 +680,10 @@ async function main() {
   testDeliver()
   await testRoutes()
   await testFillerNotices()
-  await testLogRoute()
-  await testSessionStateRoute()
-  await testEndToEnd()
+    await testLogRoute()
+    await testSessionStateRoute()
+    testSessionStateFillerPatterns()
+    await testEndToEnd()
   await testToggle()
   testSourceGuards()
   console.log('全部通过：' + String(passed) + ' 项（截停通知）')

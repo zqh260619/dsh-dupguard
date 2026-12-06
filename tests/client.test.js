@@ -212,8 +212,7 @@ const DICT = {
   sessionGuardFillerWaiting: '填充词分项（按单项判断；等待推理样本｜阈值 {threshold} 次/千字符）',
   sessionGuardFillerReached: '已达到阈值',
   sessionGuardFillerNoPatterns: '未配置填充词',
-  sessionGuardFillerHistory: '最近采样合计：{rate} 次/千字符；历史日志未保留分项。',
-  sessionGuardFillerTotal: '合计：{rate} 次/千字符（观察 {observed} 字符）',
+  sessionGuardFillerHistory: '最近采样来自历史日志，未保留分项；新一轮推理后会显示每个填充词的密度。',
   sessionGuardLastStop: '最近截停：{time}',
   sessionGuardLastFiller: '最近填充词提醒：{time}',
   sessionGuardNoEvents: '本会话暂无截停或填充词提醒',
@@ -696,7 +695,6 @@ async function main() {
       assert.ok(text.includes(DICT.sessionGuardFillerReached), '达到阈值的单项应标记')
       assert.ok(text.includes('wait') && text.includes('14.0 / 40'), '应显示其他单项')
       assert.ok(text.includes('hold on') && text.includes('0.0 / 40'), '未命中的配置项应显示 0')
-      assert.ok(text.includes('合计：23.4'), '应保留合计密度')
       assert.ok(text.includes('2026-12-06 17:57:53'), '最近事件应包含日期和时分秒')
       assert.ok(text.includes(DICT.sessionGuardNote), '应提示仅本会话有效')
       const toggle = collect(tree, (node) => node.type === 'button' && node.props.role === 'switch')[0]

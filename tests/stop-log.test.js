@@ -115,18 +115,21 @@ async function main() {
       time: '2026-12-06T00:00:00.000Z', sessionId: 'sess-history', decision: 'auto', count: 12,
     }) + '\n', 'utf8')
     fs.writeFileSync(fillerFile, JSON.stringify({
-      time: '2026-12-06T00:00:01.000Z', sessionId: 'sess-history', kind: 'filler',
+      time: '2026-12-06T00:00:01.000Z', sessionId: 'sess-history', kind: 'filler', redacted: false,
       hits: [{ pattern: 'hmm', count: 10 }], hitsCount: 1, rate: 20, observedChars: 500, windowChars: 12000,
     }) + '\n', 'utf8')
     const history = readSessionHistory('sess-history', {
       env,
-      runtime: { persistStopLog: true, reasoningFillerThresholdPerK: 40 },
+      runtime: { persistStopLog: true, stopLogFullContent: true, reasoningFillerThresholdPerK: 40 },
     })
     assert.strictEqual(history.lastEvent.kind, 'filler', '较新的填充词事件应作为最近事件')
     assert.strictEqual(history.lastEvent.count, 1)
     assert.strictEqual(history.fillerSample.rate, 20, '密度应按命中数/观察字符 × 1000 计算')
     assert.strictEqual(history.fillerSample.thresholdPerK, 40)
     assert.strictEqual(history.fillerSample.observedChars, 500)
+    assert.deepStrictEqual(history.fillerSample.patterns, [
+      { pattern: 'hmm', count: 10, rate: 20 },
+    ], '完整内容日志应回填分项密度')
     const missing = readSessionHistory('sess-missing', { env, runtime: { persistStopLog: true } })
     assert.strictEqual(missing.lastEvent, null)
     assert.strictEqual(missing.fillerSample, null)

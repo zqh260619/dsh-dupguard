@@ -2,6 +2,12 @@
 
 本文件遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [未发布]
+
+### Fixed
+
+- 会话状态历史回填在「记录完整内容」开启时恢复每个填充词的分项密度；脱敏日志仍只提示无法还原单项值。
+
 ## [1.16.4] - 2026-12-07
 
 ### Changed

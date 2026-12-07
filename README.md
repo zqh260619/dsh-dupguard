@@ -172,7 +172,7 @@ dsh plugin --profile web add dsh-dupguard      # 把 web 换成你的 profile �
 | `fixStandingMountConflict` | `true` | standing-mount 冲突补丁（默认开启；**在 `0.1.1-rc.1` / `0.1.2-rc.1` 上实测该缺陷存在**，更高版本未逐版本实测；仅代码常量，见「已知限制」） |
 | `notifyOnStop` | `true` | 截停时是否弹出全局通知（见下一节）。关掉只是不再弹通知，截停行为不变 |
 | `systemNotify` | `false` | 截停或思维链填充词提醒时是否**同时发一条系统通知**（浏览器 Notification → Windows 右下角 / macOS 通知中心）。只在 DSH 页面**不在前台**时弹（标签页在后台、窗口最小化，或窗口失焦）；标题和正文都是固定文案（不含工作区路径、会话名、pattern 与重复内容）；首次打开开关时请求浏览器授权。需要 DSH 网页处于打开状态（后台标签页即可） |
-| `persistStopLog` | `true` | 是否把**实际截停**写入 `~/.dsh/dupgard/stops.jsonl`、把**允许继续**写入同目录 `allows.jsonl`、把**填充词提醒**写入同目录 `fillers.jsonl`（超过 2MB 自动轮转；**仅 npm/常驻版可用**，三个文件共用一个开关）。**默认脱敏**（不写重复内容/会话标题/工作区路径/填充词 pattern）；`DSH_DUPGUARD_STOP_LOG_REDACT=0` 才记录完整内容。环境变量 `DSH_DUPGUARD_STOP_LOG=off` 是更高优先级的总开关。详见「截停与允许继续记录」 |
+| `persistStopLog` | `true` | 是否把**实际截停**写入 `~/.dsh/dupgard/stops.jsonl`、把**允许继续**写入同目录 `allows.jsonl`、把**填充词提醒**写入同目录 `fillers.jsonl`、把**最新会话密度**写入同目录 `session-density.json`（日志超过 2MB 自动轮转；**仅 npm/常驻版可用**，四个文件共用一个开关）。日志**默认脱敏**（不写重复内容/会话标题/工作区路径/填充词 pattern）；`DSH_DUPGUARD_STOP_LOG_REDACT=0` 才记录完整内容；密度缓存只保存密度与配置的填充词，不受字段脱敏影响。环境变量 `DSH_DUPGUARD_STOP_LOG=off` 是更高优先级的总开关。详见「截停与允许继续记录」 |
 | `stopLogFullContent` | `false` | 是否在持久化日志中记录完整重复文本、会话标题、工作区路径、白名单与填充词 pattern；仅排查时开启。环境变量 `DSH_DUPGUARD_STOP_LOG_REDACT` 优先级更高（显式 `1` 强制脱敏，显式 `0` 强制完整）。设置页只读「最近记录」也按当前模式清洗旧完整记录 |
 | `stopDecision` | `true` | 阈值决策卡片总开关。开启且通知通道可用时，命中阈值只发通知、**不暂停输出**；由用户选择立即截停/允许继续。关闭 → 沿用「阈值即停」 |
 | `pauseDecisionOutput` | `false` | **暂停显示**（可选，仅常驻版 + 通知通道）：命中所在数据块先不显示，等用户决定；模型端计算不会真正暂停。适合本地大块/突发模型 |
@@ -407,7 +407,7 @@ value      = clamp(required, 64, 1048576)
 （最多多出“反应时间对应的生成量”），但不再有暂停与内容闪现。卡片同时显示当前重复次数/自动截停目标、
 次数进度条和最短反应时间倒计时；本地不强制截停时不显示自动截停目标。
 
-**隐私**：决策卡片与思维链填充词提醒只存在于宿主进程内存，不写会话内容；填充词提醒可写入 `fillers.jsonl`（与截停/允许继续共用开关与脱敏设置），结果日志会记录关闭/取代状态；实际截停写 `stops.jsonl` / 发系统通知，允许继续只写 `allows.jsonl`（不发通知）。
+**隐私**：决策卡片与思维链填充词提醒只存在于宿主进程内存，不写会话内容；填充词提醒可写入 `fillers.jsonl`（与截停/允许继续共用开关与脱敏设置），结果日志会记录关闭/取代状态；最新分项密度另存 `session-density.json`（只保存密度与配置的填充词，跟随总开关，不保存回答文本）。实际截停写 `stops.jsonl` / 发系统通知，允许继续只写 `allows.jsonl`（不发通知）。
 
 ## 截停、允许继续与填充词提醒记录（持久化日志，仅常驻版）
 
@@ -426,10 +426,10 @@ npm/常驻版会写三个 JSONL 文件（截停与允许继续字段/格式相�
 | 填充词提醒 | `%USERPROFILE%\.dsh\dupgard\fillers.jsonl` | `~/.dsh/dupgard/fillers.jsonl` |
 
 - 设置了 `DSH_HOME` 时都写到 `$DSH_HOME/dupgard/`；web 与 desktop profile 共用同一份日志。
-- `DSH_DUPGUARD_STOP_LOG=<路径>` 可改截停日志位置；允许继续/填充词日志固定写到该文件同目录的 `allows.jsonl` / `fillers.jsonl`。`DSH_DUPGUARD_STOP_LOG=off` 同时关闭三个文件（`0` / `false` / `no` 同义）。
-- 设置页「通知与日志」分页末尾有「**记录截停/允许继续/填充词日志**」开关（`persistStopLog`，默认开启），**同时控制三个文件**；环境变量 `DSH_DUPGUARD_STOP_LOG` 是**更高优先级的总开关**。下方「**记录完整内容（隐私风险）**」（`stopLogFullContent`）控制是否写完整文本/pattern；开启前会弹出与高级模式一致的风险确认框（警示、勾选、取消/确认），未开启时最近记录只显示摘要。
+- `DSH_DUPGUARD_STOP_LOG=<路径>` 可改截停日志位置；允许继续/填充词日志和密度缓存固定写到该文件同目录的 `allows.jsonl` / `fillers.jsonl` / `session-density.json`。`DSH_DUPGUARD_STOP_LOG=off` 同时关闭四个文件（`0` / `false` / `no` 同义）。
+- 设置页「通知与日志」分页末尾有「**记录截停/允许继续/填充词日志**」开关（`persistStopLog`，默认开启），**同时控制三个日志文件与密度缓存**；环境变量 `DSH_DUPGUARD_STOP_LOG` 是**更高优先级的总开关**。下方「**记录完整内容（隐私风险）**」（`stopLogFullContent`）控制日志是否写完整文本/pattern；开启前会弹出与高级模式一致的风险确认框（警示、勾选、取消/确认），未开启时最近记录只显示摘要。
 - 设置页同一分页内可直接查看 `stops.jsonl`、`allows.jsonl` 与 `fillers.jsonl` 的最近记录（各最多 10 条）；三组默认**收起**，点击标题展开，避免记录过多撑长页面；日志关闭时显示「当前未开启日志记录」，脱敏模式下即使旧记录曾写入完整内容也会隐藏敏感字段。日志行无法解析或文件读取失败时，会显示健康提示；「清空日志」可删除活动日志、`.1` 轮转和同名 `.bak-*` 备份。
-- **隐私（默认脱敏）**：三个文件都只写本机（POSIX 上目录/文件按 `0700`/`0600` 创建）；默认不写重复内容、会话标题、工作区路径、白名单内容或填充词 pattern，只保留长度/次数/参数数值。需要排查内容时可在设置页确认开启「记录完整内容（隐私风险）」，或设 `DSH_DUPGUARD_STOP_LOG_REDACT=0`（分享或截图前先清空日志）。详见「[隐私、安全与适用范围](#隐私安全与适用范围)」。
+- **隐私（默认脱敏）**：日志只写本机（POSIX 上目录/文件按 `0700`/`0600` 创建）；默认不写重复内容、会话标题、工作区路径、白名单内容或填充词 pattern，只保留长度/次数/参数数值。需要排查内容时可在设置页确认开启「记录完整内容（隐私风险）」，或设 `DSH_DUPGUARD_STOP_LOG_REDACT=0`（分享或截图前先清空日志）。`session-density.json` 另行保存配置的填充词与最新密度，不保存回答文本。详见「[隐私、安全与适用范围](#隐私安全与适用范围)」。
 - 每个文件超过 **2MB** 自动轮转为 `.1`（各自只保留一份历史，避免无界增长）。
 - 每次检测/提醒写入 `schemaVersion: 2` 与 `eventId`；同一次决策的 stop 与 allow 使用同一个 ID，填充词提醒与它的结果记录也使用同一个 ID。用户关闭提醒或提醒被截停/决策取代时，会追加 `filler-outcome` 记录，不原地修改检测记录。
 - 与通知开关无关：`notifyOnStop` 关闭时通知不弹，但实际截停仍会记录；「允许继续」记录只在出现决策卡片并成功选择允许时产生；填充词提醒只要开关开启且达到阈值就会写 `fillers.jsonl`，即使通知关闭。写盘失败只静默降级，**绝不影响截停、决策或提醒本身**。
@@ -708,7 +708,7 @@ loader 的 `unwrapExports` 兼容；相对路径以 profile 目录为基准）�
 - **不联网、不采集遥测**：宿主（`lib/index.js`）、动态入口（`plugin/host.js`）与客户端（`lib/client.js`）三个文件都
   没有任何网络调用；客户端与宿主之间走 DSH 自身的设置通道，不经过第三方服务。
 - 只**读取**本机文件：`<profile>/cordis.patch.yml`（用于改设置免重启）与高级模式里你指定的模块文件。
-  插件只写三个可选文件：**截停日志** `~/.dsh/dupgard/stops.jsonl`、**允许继续日志** `~/.dsh/dupgard/allows.jsonl` 与**填充词提醒日志** `~/.dsh/dupgard/fillers.jsonl`（默认开启；见下）；设置本身的持久化由 DSH 的设置服务完成。
+  插件只写四个可选文件：**截停日志** `~/.dsh/dupgard/stops.jsonl`、**允许继续日志** `~/.dsh/dupgard/allows.jsonl`、**填充词提醒日志** `~/.dsh/dupgard/fillers.jsonl` 与**最新会话密度缓存** `~/.dsh/dupgard/session-density.json`（默认开启；见下）；设置本身的持久化由 DSH 的设置服务完成。
 - 检测只在内存中处理**本次生成**的流式文本（可见输出；`monitorReasoning` 打开时也含 reasoning）；
   若开启日志，才会把**命中片段（≤200 字符）、会话标题、工作区路径/名称**、填充词提醒摘要与命中参数写到本机，**不上传、不与任何外部服务共享**。
 
@@ -716,8 +716,9 @@ loader 的 `unwrapExports` 兼容；相对路径以 profile 目录为基准）�
 
 - 内容与 DSH 自身的会话日志同级敏感（会话日志里本来就有完整对话）；区别是本日志是**明文 JSONL**、更容易被直接打开或误发。
 - 默认只写本机；Windows 上位于用户 profile 内（继承用户 ACL），POSIX 上目录/文件按 `0700` / `0600` 创建。
-- 不需要可在设置页关「记录截停/允许继续/填充词日志」，或设 `DSH_DUPGUARD_STOP_LOG=off`；已产生的日志可在设置页清空（活动文件、轮转与同名备份），也可手动删除 `~/.dsh/dupgard/stops.jsonl` / `allows.jsonl` / `fillers.jsonl`。
-- 默认**脱敏**：不写重复内容、会话标题、工作区路径、白名单内容与填充词 pattern，只保留长度/次数/参数数值；需要完整内容排查时可在设置页通过风险确认框开启「记录完整内容（隐私风险）」，或设 `DSH_DUPGUARD_STOP_LOG_REDACT=0`（分享前先清空）。
+- 不需要可在设置页关「记录截停/允许继续/填充词日志」，或设 `DSH_DUPGUARD_STOP_LOG=off`；已产生的日志可在设置页清空（活动文件、轮转与同名备份），也可手动删除 `~/.dsh/dupgard/stops.jsonl` / `allows.jsonl` / `fillers.jsonl` / `session-density.json`。
+- 默认**脱敏**：日志不写重复内容、会话标题、工作区路径、白名单内容与填充词 pattern，只保留长度/次数/参数数值；需要完整内容排查时可在设置页通过风险确认框开启「记录完整内容（隐私风险）」，或设 `DSH_DUPGUARD_STOP_LOG_REDACT=0`（分享前先清空）。
+- `session-density.json` 是独立的重启回填缓存：每个会话只保留最新一份分项密度与配置的填充词，不保存回答文本、会话标题或工作区；它跟随日志总开关，但不受日志字段脱敏选项影响。
 - 截停/允许继续日志还会记录 `schemaVersion`、`eventId`、`decision` 与 `heldMs`；填充词日志会记录 `schemaVersion`、`eventId`、`hits` / `hitsCount` / `windowChars` / `observedChars`，关闭或取代时追加 `filler-outcome`；不写 reasoning 原文。日志查看器会显示无法解析的行数。
 - 插件没有遥测、没有网络调用；日志不会被插件读取上传（只有 `tail`/编辑器读它）。
 

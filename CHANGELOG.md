@@ -2,6 +2,12 @@
 
 本文件遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [未发布]
+
+### Changed
+
+- 会话标题栏开关文案由「会话守卫」改为「本会话守卫」，明确只影响当前会话。
+
 ## [1.16.5] - 2026-12-07
 
 ### Added

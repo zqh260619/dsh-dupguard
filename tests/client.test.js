@@ -193,7 +193,7 @@ const DICT = {
   noticeDismiss: '不发送',
   noticeOpen: '打开该会话',
   sessionGuardView: '查看本会话状态',
-  sessionGuardShort: '会话守卫',
+  sessionGuardShort: '本会话守卫',
   sessionGuardStatusButton: '会话状态',
   sessionGuardModalClose: '关闭',
   sessionGuardTitle: '本会话重复守卫',

@@ -40,7 +40,7 @@
 | --- | --- |
 | ![Settings page: reasoning filler-word alert](screenshots/08-settings-filler-alert.png) | ![Settings page: recent records](screenshots/09-settings-recent-logs.png) |
 
-> All 11 screenshots are also listed in [screenshots.json](screenshots.json) for plugin marketplaces/stores; the header screenshots use a test session and contain no personal information.
+> All 11 screenshots are also listed in [screenshots.json](screenshots.json) for plugin marketplaces/stores; the header screenshot uses the minimal-mode test session `test5`, cropped to the conversation header with no personal information.
 > The system-notification screenshot (ninth image) comes from the desktop (Electron) build, so the notification is attributed to the app itself; in the web build the browser forwards the notification and is credited instead.
 
 ## Quick Start

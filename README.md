@@ -42,7 +42,7 @@
 | --- | --- |
 | ![设置页：思维链填充词提醒](screenshots/08-settings-filler-alert.png) | ![设置页：最近记录](screenshots/09-settings-recent-logs.png) |
 
-> 11 张图的展示顺序同时声明在 [screenshots.json](screenshots.json)（供插件市场 / 商店读取）；顶部功能截图使用测试会话，未包含个人信息。
+> 11 张图的展示顺序同时声明在 [screenshots.json](screenshots.json)（供插件市场 / 商店读取）；顶部功能截图使用极简模式的测试会话 `test5`，已裁剪到会话头部，未包含个人信息。
 > 系统通知截图（第 9 张）取自桌面版（Electron），通知署名是应用本身；网页版的通知由浏览器转发，署名是浏览器。
 
 ## 快速开始

@@ -123,6 +123,8 @@ async function main() {
       runtime: { persistStopLog: true, stopLogFullContent: true, reasoningFillerThresholdPerK: 40 },
     })
     assert.strictEqual(history.lastEvent.kind, 'filler', '较新的填充词事件应作为最近事件')
+    assert.strictEqual(history.lastStop.kind, 'stop', '最近截停应独立保留')
+    assert.strictEqual(history.lastFiller.kind, 'filler', '最近填充词提醒应独立保留')
     assert.strictEqual(history.lastEvent.count, 1)
     assert.strictEqual(history.fillerSample.rate, 20, '密度应按命中数/观察字符 × 1000 计算')
     assert.strictEqual(history.fillerSample.thresholdPerK, 40)

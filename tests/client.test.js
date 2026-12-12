@@ -604,6 +604,7 @@ async function main() {
     const previousFetch = global.fetch
     let disabled = false
     const eventTime = new Date(2026, 11, 6, 17, 57, 53).getTime()
+    const fillerTime = new Date(2026, 11, 6, 18, 2, 3).getTime()
     global.fetch = async (url, init) => {
       requests.push({ url: String(url), init })
       const method = init !== undefined && init.method !== undefined ? init.method : 'GET'
@@ -616,6 +617,8 @@ async function main() {
             sessionId: 'sess-user-actions',
             disabled,
             lastEvent: { kind: 'stop', time: eventTime, decision: 'threshold', count: 10 },
+            lastStop: { kind: 'stop', time: eventTime, decision: 'threshold', count: 10 },
+            lastFiller: { kind: 'filler', time: fillerTime, decision: null, count: 3 },
             fillerPatterns: ['hmm', 'wait', 'hold on'],
             fillerSample: {
               rate: 23.4,
@@ -650,6 +653,8 @@ async function main() {
           sessionId: body.sessionId,
           disabled,
           lastEvent: { kind: 'stop', time: eventTime, decision: 'threshold', count: 10 },
+          lastStop: { kind: 'stop', time: eventTime, decision: 'threshold', count: 10 },
+          lastFiller: { kind: 'filler', time: fillerTime, decision: null, count: 3 },
           fillerPatterns: ['hmm', 'wait', 'hold on'],
           fillerSample: {
             rate: 23.4,
@@ -696,6 +701,8 @@ async function main() {
       assert.ok(text.includes('wait') && text.includes('14.0 / 40'), '应显示其他单项')
       assert.ok(text.includes('hold on') && text.includes('0.0 / 40'), '未命中的配置项应显示 0')
       assert.ok(text.includes('2026-12-06 17:57:53'), '最近事件应包含日期和时分秒')
+      assert.ok(text.includes('最近填充词提醒：2026-12-06 18:02:03'), '最近填充词提醒应独立显示')
+      assert.ok(text.includes('最近截停：2026-12-06 17:57:53'), '最近截停应独立显示')
       assert.ok(text.includes(DICT.sessionGuardNote), '应提示仅本会话有效')
       const toggle = collect(tree, (node) => node.type === 'button' && node.props.role === 'switch')[0]
       toggle.props.onClick()
@@ -2201,9 +2208,10 @@ async function main() {
       assert.ok(whitelistInput !== undefined, '应渲染白名单输入框')
       assert.strictEqual(continueInput.props.className, 'dg-input', '继续指令输入框应使用 dg-input（与白名单同款）')
       assert.strictEqual(whitelistInput.props.className, 'dg-input', '白名单输入框应使用 dg-input')
-      // 模块路径输入框与继续指令输入框共用 textRow ⇒ 同一条修复路径覆盖两者
-      assert.ok(clientSource.indexOf("textRow('continuePrompt')") !== -1, '继续指令输入框应由 textRow 渲染')
-      assert.ok(clientSource.indexOf("textRow('advancedThresholdFile'") !== -1, '模块路径输入框应由 textRow 渲染')
+        // 模块路径输入框自带文件选择按钮，但仍复用 dg-input。
+        assert.ok(clientSource.indexOf("textRow('continuePrompt')") !== -1, '继续指令输入框应由 textRow 渲染')
+        assert.ok(clientSource.indexOf("id: 'dg-advancedThresholdFile'") !== -1, '模块路径输入框应渲染')
+        assert.ok(clientSource.indexOf('dg-advanced-file-picker-btn') !== -1, '模块路径应提供文件选择按钮')
       ok('设置页：继续指令 / 模块路径输入框与白名单输入框同高（32px）')
     }
 

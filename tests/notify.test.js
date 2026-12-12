@@ -561,6 +561,39 @@ async function testLogRoute() {
   ok('日志路由：GET/limit 接线、非 GET 405、无读取器 503、清空日志 200/503')
 }
 
+async function testModuleFileRoute() {
+  const notifier = notify.createStopNotifier()
+  const saved = []
+  const options = {
+    saveModuleFile: async (name, content) => {
+      saved.push({ name, content })
+      return { path: 'C:\\cache\\' + name }
+    },
+  }
+  let http = fakeHttp('POST', notify.NOTIFY_PREFIX + 'module-file', JSON.stringify({
+    name: 'repeat.js',
+    content: 'module.exports = () => 10',
+  }))
+  await notify.handleNotifyRequest({}, notifier, http.request, http.response, options)
+  assert.strictEqual(http.response.status, 200)
+  assert.strictEqual(JSON.parse(http.response.body).path, 'C:\\cache\\repeat.js')
+  assert.strictEqual(saved.length, 1)
+  assert.strictEqual(saved[0].content, 'module.exports = () => 10')
+
+  for (const [label, request, expected] of [
+    ['空内容', fakeHttp('POST', notify.NOTIFY_PREFIX + 'module-file', JSON.stringify({ name: 'x.js', content: '' })), 400],
+    ['坏 JSON', fakeHttp('POST', notify.NOTIFY_PREFIX + 'module-file', '{bad'), 400],
+    ['方法不允许', fakeHttp('GET', notify.NOTIFY_PREFIX + 'module-file'), 405],
+  ]) {
+    await notify.handleNotifyRequest({}, notifier, request.request, request.response, options)
+    assert.strictEqual(request.response.status, expected, label)
+  }
+  const missing = fakeHttp('POST', notify.NOTIFY_PREFIX + 'module-file', JSON.stringify({ name: 'x.js', content: 'x' }))
+  await notify.handleNotifyRequest({}, notifier, missing.request, missing.response)
+  assert.strictEqual(missing.response.status, 503)
+  ok('模块文件路由：保存 / 参数拒绝 / 方法拒绝 / 无处理器 503')
+}
+
 // ---- T7b：会话级临时状态路由 + 守卫旁路 ---------------------------------------
 async function testSessionStateRoute() {
   const notifier = notify.createStopNotifier()
@@ -654,6 +687,8 @@ function testSessionStateFillerPatterns() {
       { pattern: 'x'.repeat(100), count: 1, rate: 4.7 },
     ],
   })
+  state.note('sess-patterns', { kind: 'stop', time: 1700000000000, decision: 'auto', count: 10 })
+  state.note('sess-patterns', { kind: 'filler', time: 1700000001000, decision: null, count: 3 })
   const status = state.status('sess-patterns', {
     threshold: 10,
     thresholdMode: 'table',
@@ -667,6 +702,8 @@ function testSessionStateFillerPatterns() {
     { pattern: 'wait', count: 3, rate: 14.0 },
   ], '只保存合法的分项样本')
   assert.strictEqual(status.runtime.reasoningFillerThresholdPerK, 40)
+  assert.strictEqual(status.lastStop.kind, 'stop')
+  assert.strictEqual(status.lastFiller.kind, 'filler')
   status.fillerSample.patterns[0].rate = 0
   assert.strictEqual(state.status('sess-patterns').fillerSample.patterns[0].rate, 46.7, '返回副本不应修改内部状态')
   ok('会话状态分项：保存/过滤/返回副本')
@@ -681,6 +718,7 @@ async function main() {
   await testRoutes()
   await testFillerNotices()
     await testLogRoute()
+    await testModuleFileRoute()
     await testSessionStateRoute()
     testSessionStateFillerPatterns()
     await testEndToEnd()

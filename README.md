@@ -116,7 +116,7 @@ dsh plugin --profile web add dsh-dupguard      # 把 web 换成你的 profile �
   （注入到被截停的会话）或「不发送」。详见[截停通知与继续指令](#截停通知与继续指令)。
 - **可选系统通知**（npm 常驻版，默认关闭）：打开后，**页面不在前台时**（标签页在后台、窗口最小化，或窗口失焦）被截停或思维链填充词达到提醒阈值会额外发一条**浏览器系统通知**
   （Windows 右下角 / macOS 通知中心），标题与正文都是固定文案、不含工作区与会话名；首次开启时由浏览器请求授权。
-- **会话级状态与临时关闭**（npm 常驻版）：在会话标题栏提供「本会话守卫」开关和「会话状态」按钮；状态弹窗显示当前运行/关闭状态、生效的阈值/窗口/最大单元、每个填充词的分项密度（`rate / 阈值`，达到阈值时标记）和最近一次截停或填充词提醒（含日期）。插件热更新后，历史事件会从本地 JSONL 日志回填；开启完整日志时也可回填分项密度，脱敏日志仍提示无法还原单项值。开关只作用于本会话，不修改全局设置，DSH 重启后自动恢复。
+- **会话级状态与临时关闭**（npm 常驻版）：在会话标题栏提供「本会话守卫」开关和「会话状态」按钮；状态弹窗显示当前运行/关闭状态、生效的阈值/窗口/最大单元、每个填充词的分项密度（`rate / 阈值`，达到阈值时标记），并**分别**显示最近填充词提醒和最近截停（含日期）。插件热更新后，历史事件会从本地 JSONL 日志回填；开启完整日志时也可回填分项密度，脱敏日志仍提示无法还原单项值。开关只作用于本会话，不修改全局设置，DSH 重启后自动恢复。
 - **双入口交付**：动态插件 [plugin/host.js](plugin/host.js) + npm 常驻版 [lib/index.js](lib/index.js) /
   [lib/client.js](lib/client.js)；检测算法单源维护在 [lib/engine.js](lib/engine.js)，动态入口由 `npm run build:host`
   生成，同一套用例驱动两个入口（CI 同时防「生成过期」与「行为漂移」）。
@@ -155,7 +155,7 @@ dsh plugin --profile web add dsh-dupguard      # 把 web 换成你的 profile �
 | `threshold` | `10` | 触发阈值，`>=` 语义（第 10 次重复出现即触发决策卡片；无通知通道/关闭决策时直接停）。范围 2–1000。**仅简单模式在设置页显示**；`table`/`module` 下只作兜底与回退值 |
 | `thresholdMode` | `'simple'` | `simple` 固定阈值 / `table` 分段表 / `module` **高级模式（实验性，选中时弹出安全确认）**（设置页下拉）。`simple` 不建表、走原有快路径 |
 | `thresholdByLength` | `''` | `table` 模式的分段表：设置页为**三列表格**（起始只读 / 终止 / 次数，1–16 行；起始首行 1、其后 = 上一行终止 + 1），存储仍为 `"<终止>:<次数>[, …]"`，例 `1:40, 2:30, 8:12`。**末行终止 = 最大检测长度**；旧写法 `*:<次数>` 仍兼容（迁移为末行） |
-| `advancedThresholdFile` | `''` | **实验性**：`module` 模式的 JavaScript 文件路径，导出 `repeatCount(length) -> count`（同步）。该文件在宿主进程内执行，选中高级模式时会弹出安全确认；详见「高级用法」 |
+| `advancedThresholdFile` | `''` | **实验性**：`module` 模式的 JavaScript 文件路径，导出 `repeatCount(length) -> count`（同步）。该文件在宿主进程内执行，选中高级模式时会弹出安全确认；设置页可通过「选择文件…」选择，详见「高级用法」 |
 | `minUnitLength` | `1` | 最小重复单元长度，范围 1–4096。**表格模式下为派生值**：等于表格起始（固定 1），由插件写回文档、不可手填 |
 | `maxUnitLength` | `80` | 最大重复单元长度，范围 1–8192。**表格模式下为派生值**：等于末行「终止」，由插件写回文档、不可手填 |
 | `detectionWindow` | 自动 | **派生值（只读）**：由插件计算并写回文档，手填值被忽略；公式见「检测窗口（自动推导）」 |
@@ -708,7 +708,7 @@ loader 的 `unwrapExports` 兼容；相对路径以 profile 目录为基准）�
 - **不联网、不采集遥测**：宿主（`lib/index.js`）、动态入口（`plugin/host.js`）与客户端（`lib/client.js`）三个文件都
   没有任何网络调用；客户端与宿主之间走 DSH 自身的设置通道，不经过第三方服务。
 - 只**读取**本机文件：`<profile>/cordis.patch.yml`（用于改设置免重启）与高级模式里你指定的模块文件。
-  插件只写四个可选文件：**截停日志** `~/.dsh/dupgard/stops.jsonl`、**允许继续日志** `~/.dsh/dupgard/allows.jsonl`、**填充词提醒日志** `~/.dsh/dupgard/fillers.jsonl` 与**最新会话密度缓存** `~/.dsh/dupgard/session-density.json`（默认开启；见下）；设置本身的持久化由 DSH 的设置服务完成。
+  插件只写四个可选文件：**截停日志** `~/.dsh/dupgard/stops.jsonl`、**允许继续日志** `~/.dsh/dupgard/allows.jsonl`、**填充词提醒日志** `~/.dsh/dupgard/fillers.jsonl` 与**最新会话密度缓存** `~/.dsh/dupgard/session-density.json`（默认开启；见下）；高级模式通过「选择文件…」在 Web 端选择文件时，还会把文件复制到 `~/.dsh/dupgard/modules/`。设置本身的持久化由 DSH 的设置服务完成。
 - 检测只在内存中处理**本次生成**的流式文本（可见输出；`monitorReasoning` 打开时也含 reasoning）；
   若开启日志，才会把**命中片段（≤200 字符）、会话标题、工作区路径/名称**、填充词提醒摘要与命中参数写到本机，**不上传、不与任何外部服务共享**。
 
@@ -716,7 +716,7 @@ loader 的 `unwrapExports` 兼容；相对路径以 profile 目录为基准）�
 
 - 内容与 DSH 自身的会话日志同级敏感（会话日志里本来就有完整对话）；区别是本日志是**明文 JSONL**、更容易被直接打开或误发。
 - 默认只写本机；Windows 上位于用户 profile 内（继承用户 ACL），POSIX 上目录/文件按 `0700` / `0600` 创建。
-- 不需要可在设置页关「记录截停/允许继续/填充词日志」，或设 `DSH_DUPGUARD_STOP_LOG=off`；已产生的日志可在设置页清空（活动文件、轮转与同名备份），也可手动删除 `~/.dsh/dupgard/stops.jsonl` / `allows.jsonl` / `fillers.jsonl` / `session-density.json`。
+- 不需要可在设置页关「记录截停/允许继续/填充词日志」，或设 `DSH_DUPGUARD_STOP_LOG=off`；已产生的日志可在设置页清空（活动文件、轮转与同名备份），也可手动删除 `~/.dsh/dupgard/stops.jsonl` / `allows.jsonl` / `fillers.jsonl` / `session-density.json` 及 `modules/` 中的模块缓存。
 - 默认**脱敏**：日志不写重复内容、会话标题、工作区路径、白名单内容与填充词 pattern，只保留长度/次数/参数数值；需要完整内容排查时可在设置页通过风险确认框开启「记录完整内容（隐私风险）」，或设 `DSH_DUPGUARD_STOP_LOG_REDACT=0`（分享前先清空）。
 - `session-density.json` 是独立的重启回填缓存：每个会话只保留最新一份分项密度与配置的填充词，不保存回答文本、会话标题或工作区；它跟随日志总开关，但不受日志字段脱敏选项影响。
 - 截停/允许继续日志还会记录 `schemaVersion`、`eventId`、`decision` 与 `heldMs`；填充词日志会记录 `schemaVersion`、`eventId`、`hits` / `hitsCount` / `windowChars` / `observedChars`，关闭或取代时追加 `filler-outcome`；不写 reasoning 原文。日志查看器会显示无法解析的行数。

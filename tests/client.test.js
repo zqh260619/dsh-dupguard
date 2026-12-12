@@ -1838,6 +1838,7 @@ async function main() {
       toggles[2].props.onClick()
       tree = rerender()
       assert.ok(textOf(tree).includes(DICT.recentLogsFillerDismissed), '展开填充词列表后应显示结果状态')
+      assert.ok(textOf(tree).includes('2026-11-06'), '最近记录时间应包含日期')
       ok('设置页：最近记录查看器请求日志路由并渲染 stops/allows/fillers 三列表（默认收起）')
     } finally {
       global.fetch = previousFetch

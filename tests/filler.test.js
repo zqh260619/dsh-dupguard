@@ -20,7 +20,7 @@ function makeRuntime(overrides) {
     threshold: 1000,
     minUnitLength: 1,
     maxUnitLength: 80,
-    detectionWindow: 500,
+    detectionWindow: 12000,
     thresholdMode: 'simple',
     thresholdPolicy: undefined,
     codeThresholdPolicy: undefined,
@@ -89,19 +89,19 @@ async function main() {
   })
 
   await test('频率达到阈值只提醒一次，不截停', async () => {
-    const text = 'hmm '.repeat(20) + 'The parser, schema, and cache are all consistent. '.repeat(5)
+    const text = 'hmm '.repeat(50) + 'The parser, schema, and cache are all consistent. '.repeat(18)
     const { alerts } = await runGuard(text, makeRuntime())
     assert.strictEqual(alerts.length, 1, '应只提醒一次')
     assert.deepStrictEqual(alerts[0].hits.map((hit) => hit.pattern), ['hmm'])
     assert.ok(alerts[0].hits[0].count >= 10)
     assert.strictEqual(alerts[0].source, 'reasoning')
-    assert.ok(alerts[0].observedChars >= 200)
+    assert.ok(alerts[0].observedChars >= 1000)
     // 没有正常截停：所有 chunk 都应该被消费完。
-    assert.ok(alerts[0].windowChars === 500)
+    assert.ok(alerts[0].windowChars === 12000)
   })
 
   await test('低于阈值/关闭开关/关闭 reasoning 均不提醒', async () => {
-    const text = 'hmm '.repeat(19) + 'The parser, schema, and cache are all consistent. '.repeat(5)
+    const text = 'hmm '.repeat(50) + 'The parser, schema, and cache are all consistent. '.repeat(18)
     const below = await runGuard(text, makeRuntime({ reasoningFillerThresholdPerK: 1000 }))
     assert.strictEqual(below.alerts.length, 0)
     assert.ok(below.samples.length > 0, '低于提醒阈值也应上报当前密度采样')
@@ -111,7 +111,7 @@ async function main() {
   })
 
   await test('只检测列表内容；可见正文不触发', async () => {
-    const text = 'hmm '.repeat(20) + 'The parser, schema, and cache are all consistent. '.repeat(5)
+    const text = 'hmm '.repeat(50) + 'The parser, schema, and cache are all consistent. '.repeat(18)
     const { alerts } = await runGuard(text, makeRuntime({ reasoningFillerPatterns: 'wait, hold on' }))
     assert.strictEqual(alerts.length, 0, '列表外 hmm 不应触发')
     const visible = await runGuard(text, makeRuntime(), 'text')
@@ -126,9 +126,13 @@ async function main() {
   })
 
   await test('不足最小样本不判断', async () => {
-    const text = 'hmm '.repeat(20)
-    const { alerts } = await runGuard(text, makeRuntime())
-    assert.strictEqual(alerts.length, 0, '少于 200 字符不应判断')
+    const under = 'hmm '.repeat(50) + 'x'.repeat(799)
+    const { alerts, samples } = await runGuard(under, makeRuntime())
+    assert.strictEqual(alerts.length, 0, '少于 1000 字符不应提醒')
+    assert.strictEqual(samples.length, 0, '少于 1000 字符不应采样')
+    const boundary = 'hmm '.repeat(50) + 'x'.repeat(800)
+    const measured = await runGuard(boundary, makeRuntime())
+    assert.strictEqual(measured.alerts.length, 1, '达到 1000 字符后应重新判断')
   })
 
   console.log('')

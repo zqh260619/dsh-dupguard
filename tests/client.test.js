@@ -193,6 +193,7 @@ const DICT = {
   noticeDismiss: '不发送',
   noticeOpen: '打开该会话',
   sessionGuardView: '查看本会话状态',
+  sessionGuardRefresh: '刷新',
   sessionGuardShort: '本会话守卫',
   sessionGuardStatusButton: '会话状态',
   sessionGuardModalClose: '关闭',
@@ -680,7 +681,7 @@ async function main() {
       }
     }
     try {
-      const injected = userActionsEntry.options.inject('sess-user-actions')
+      const injected = { ...userActionsEntry.options.inject('sess-user-actions'), pollIntervalMs: 0 }
       remount()
       let tree = render(userActionsEntry.component, { ...injected, sessionId: 'sess-user-actions', messageId: 'msg-1' })
       assert.ok(textOf(tree).includes(DICT.sessionGuardShort), '会话标题栏应显示守卫入口')
@@ -719,6 +720,7 @@ async function main() {
     }
   }
 
+  remount()
   props = entry.options.inject()
   assert.strictEqual(props.api, undefined, 'props 不应再暴露 connection.api')
   assert.strictEqual(typeof props.controller.set, 'function')

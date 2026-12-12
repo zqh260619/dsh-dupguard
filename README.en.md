@@ -41,7 +41,7 @@
 | ![Settings page: reasoning filler-word alert](screenshots/08-settings-filler-alert.png) | ![Settings page: recent records](screenshots/09-settings-recent-logs.png) |
 
 > All 11 screenshots are also listed in [screenshots.json](screenshots.json) for plugin marketplaces/stores; the header screenshots use a test session and contain no personal information.
-> The seventh image comes from the desktop (Electron) build, so the notification is attributed to the app itself; in the web build the browser forwards the notification and is credited instead.
+> The system-notification screenshot (ninth image) comes from the desktop (Electron) build, so the notification is attributed to the app itself; in the web build the browser forwards the notification and is credited instead.
 
 ## Quick Start
 
@@ -199,6 +199,7 @@ non-monotonic rules or a formula (e.g. `max(3, ceil(200/p))`) must you switch to
 **Module mode (experimental)**: the argument is the **cleaned** unit length (Unicode code points) and it returns the required number of consecutive repeats
 (integer 2–1000; < 2 or non-integer ⇒ no detection at that length); it must return synchronously. At host start and on settings change it prints a "count policy" summary
 (mode, number of covered lengths, count range, longest span) — use it to confirm that the module is really in effect.
+The module path row has a **Choose file…** button: on Web the file is copied to `~/.dsh/dupgard/modules/` and the cache path is filled in; Desktop prefers the original path.
 
 > **Settings as an experimental feature**: the dropdown shows `高级模式（实验性）` (advanced mode, experimental). **Switching to advanced mode from any other mode pops a risk confirmation**
 > (the same pattern as DSH's "full permissions" dialog): you must tick "I understand the risks and want to continue" before "enable advanced mode" is clickable;
@@ -597,6 +598,8 @@ installation, and **in-repo `node_modules`** in that order); when not found it p
 │   ├── index.js                # entry orchestration (package.json main: apply / Config / test hooks)
 │   ├── settings.js             # settings integration (schema / read-write / derived write-back / legacy settings channel)
 │   ├── notify.js               # stop-notice channel (queue / metadata / HTTP route / continue instruction)
+│   ├── session-state.js        # session-scoped temporary state and latest stop/filler summaries (memory)
+│   ├── session-density.js      # latest per-session filler density cache (disk restore / debounced atomic write)
 │   ├── log-reader.js           # read-only recent logs for the settings-page viewer (cleaned per current redaction)
 │   ├── stop-log.js             # stop / allow-continue persistent logs (JSONL append / rotation / shared switch)
 │   └── client.js               # browser-side settings page (ModuleLoader format, dsh.client entry)
@@ -613,6 +616,7 @@ installation, and **in-repo `node_modules`** in that order); when not found it p
 │   ├── filler.test.js          # reasoning filler-word alert: list / word boundary / frequency / window / warning-only
 │   ├── notify.test.js          # stop-notice tests: queue / metadata resolution / message construction / HTTP route / end-to-end injection
 │   ├── stop-log.test.js        # stop / allow-continue / filler log tests: paths / fields / truncation / rotation / switch / apply wiring
+│   ├── session-density.test.js # session density cache tests: paths / round-trip / restart restore / disabled write / corrupt file
 │   ├── stress-host-adversarial.js  # stress: boundaries / protocol interleaving / code regions (fenced/inline/indented) and the substring list / hot-update churn / malformed input
 │   ├── stress-host-throughput.js   # stress: throughput / memory / 200-way concurrency / parameter extremes (METRIC lines)
 │   ├── stress-client-ui.js         # stress: high-frequency settings-page interaction, out-of-order responses, mount leaks

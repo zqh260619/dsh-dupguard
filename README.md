@@ -43,7 +43,7 @@
 | ![设置页：思维链填充词提醒](screenshots/08-settings-filler-alert.png) | ![设置页：最近记录](screenshots/09-settings-recent-logs.png) |
 
 > 11 张图的展示顺序同时声明在 [screenshots.json](screenshots.json)（供插件市场 / 商店读取）；顶部功能截图使用测试会话，未包含个人信息。
-> 第 7 张取自桌面版（Electron），通知署名是应用本身；网页版的通知由浏览器转发，署名是浏览器。
+> 系统通知截图（第 9 张）取自桌面版（Electron），通知署名是应用本身；网页版的通知由浏览器转发，署名是浏览器。
 
 ## 快速开始
 
@@ -203,6 +203,7 @@ dsh plugin --profile web add dsh-dupguard      # 把 web 换成你的 profile �
 **模块模式（实验性）**：入参是**清洗后**的单元长度（Unicode 码点），返回所需连续重复次数
 （整数 2–1000；< 2 或非整数 ⇒ 该长度不判定）；必须同步返回。宿主启动与设置变更时会打印「次数策略」摘要
 （模式、覆盖长度数、次数区间、最长跨度），据此确认是否真的生效。
+设置页的「模块文件路径」右侧提供「选择文件…」：Web 端会复制到 `~/.dsh/dupgard/modules/` 并填入缓存路径，Desktop 优先使用原路径。
 
 > **设置为实验性功能**：下拉里显示为「高级模式（实验性）」。**从其它模式切到高级模式时会弹出风险确认**
 > （与 DSH 的「完全权限」弹窗同一模式）：必须勾选「我已了解风险，并愿意继续」才能点「启用高级模式」；
@@ -601,6 +602,8 @@ HTTP 路由的列表/动作/幂等/跨站拒绝/非法请求，以及「一次�
 │   ├── index.js                # 入口编排（package.json main：apply / Config / 测试钩子）
 │   ├── settings.js             # 设置集成（schema / 读写 / 派生回写 / 旧版设置通道）
 │   ├── notify.js               # 截停通知通道（队列 / 元数据 / HTTP 路由 / 继续指令）
+│   ├── session-state.js        # 会话级临时状态与最近截停/填充词摘要（内存）
+│   ├── session-density.js      # 会话最新填充词密度缓存（磁盘回填 / 防抖原子写）
 │   ├── log-reader.js           # 最近日志只读读取（设置页记录查看器；按当前脱敏模式清洗）
 │   ├── stop-log.js             # 截停/允许继续持久化日志（JSONL 追加 / 轮转 / 同一个开关）
 │   └── client.js               # 浏览器端设置页（ModuleLoader 格式，dsh.client 入口）
@@ -617,6 +620,7 @@ HTTP 路由的列表/动作/幂等/跨站拒绝/非法请求，以及「一次�
 │   ├── filler.test.js          # 思维链填充词提醒：列表/词边界/频率/窗口/只提醒不截停
 │   ├── notify.test.js          # 截停通知测试：队列/元数据解析/消息构造/HTTP 路由/端到端注入
 │   ├── stop-log.test.js        # 截停/允许继续/填充词日志测试：路径/字段/截断/轮转/开关/apply 接线
+│   ├── session-density.test.js # 会话密度缓存测试：路径/读写/重启回填/关闭写盘/坏文件降级
 │   ├── stress-host-adversarial.js  # 压力：边界/协议交错/代码区域（围栏/行内/缩进）与片段白名单/热更新 churn/畸形输入
 │   ├── stress-host-throughput.js   # 压力：吞吐/内存/200 路并发/参数极值（METRIC 指标）
 │   ├── stress-client-ui.js         # 压力：设置页高频交互、乱序应答、挂载泄漏

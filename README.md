@@ -69,7 +69,7 @@ dsh plugin --profile web add dsh-dupguard      # 把 web 换成你的 profile �
 （围栏代码块、行内代码、缩进代码块三类统一）内按 **4 倍**放宽。想调整就在设置页改——**改完无需重启**
 （写回 `cordis.patch.yml`，宿主自行热读取）。
 
-> 桌面版（Electron）：**请在应用内「设置 → 插件」页面安装**（`desktop` profile 由应用独占管理，CLI 会被拒绝）。
+> 桌面版（Electron）：**请在应用内「插件」页面安装**（rc.1 起插件管理已独立于设置窗口；`desktop` profile 由应用独占管理，CLI 会被拒绝）。
 > 卸载 / 升级：`dsh plugin --profile web remove|update dsh-dupguard`；其它安装方式（本地仓库 `--patch` 挂载 /
 > 动态插件 / 手工补丁层 / 临时禁用）见 [备选安装方式](#备选安装方式)。
 
@@ -78,13 +78,13 @@ dsh plugin --profile web add dsh-dupguard      # 把 web 换成你的 profile �
 | 项目 | 支持范围 |
 | --- | --- |
 | 宿主 API | ≥ `0.1.1-rc.1`（`package.json` 的 `dsh.compatibility` 声明值）；一条命令 bundle 安装需 ≥ `0.1.2-rc.1` |
-  | 已实测通过（本机记录） | **DSH 0.3.0-alpha.1（CLI / web profile，2026-12-12；插件加载、设置页、会话状态/密度、日志日期与填充词冷却实测；未重跑真实契约套件）**、**DSH 0.2.3-alpha.4（CLI / web profile，2026-12-06；真实契约通过）**、**DSH 0.2.3-alpha.3（CLI / web profile，2026-12-06；会话标题栏/状态弹窗实测）**、**DSH 0.2.2-rc.5（CLI / web profile，2026-11-19 复核；rc.3 / rc.4 / rc.5 的真实契约与完整校验均通过）**、**DSH 0.2.2-rc.1（CLI / web profile，2026-11-05 复核；1.13.3 起已修复 Config 回填）**、**DSH 0.2.1-rc.2（CLI / web profile 与桌面版，2026-10-20 复核）**、**DSH 0.2.1-rc.1（CLI / web profile，2026-10-17 复核）**、**DSH 0.2.0-rc.2（CLI / web profile 与桌面版）**；`0.1.7-rc.2`、`0.1.7-rc.1`、`0.1.2-rc.1`、`0.1.1-rc.1`（见 CHANGELOG 对应条目） |
+  | 已实测通过（本机记录） | **DSH 0.3.0-rc.1（CLI / web profile，2026-12-13 复核；真实契约通过（dsh-llm 0.3.0-rc.1），插件加载、设置页、会话标题栏/状态、同源路由与日志集成实测）**、**DSH 0.2.3-alpha.4（CLI / web profile，2026-12-06；真实契约通过）**、**DSH 0.2.3-alpha.3（CLI / web profile，2026-12-06；会话标题栏/状态弹窗实测）**、**DSH 0.2.2-rc.5（CLI / web profile，2026-11-19 复核；rc.3 / rc.4 / rc.5 的真实契约与完整校验均通过）**、**DSH 0.2.2-rc.1（CLI / web profile，2026-11-05 复核；1.13.3 起已修复 Config 回填）**、**DSH 0.2.1-rc.2（CLI / web profile 与桌面版，2026-10-20 复核）**、**DSH 0.2.1-rc.1（CLI / web profile，2026-10-17 复核）**、**DSH 0.2.0-rc.2（CLI / web profile 与桌面版）**；`0.1.7-rc.2`、`0.1.7-rc.1`、`0.1.2-rc.1`、`0.1.1-rc.1`（见 CHANGELOG 对应条目） |
 | 早期版本（未在本仓库留档） | `0.1.5-rc.2`、`0.1.6-alpha.2` 曾在使用中验证过，但仓库内没有当时的记录，故不计入上方清单 |
-| Node | **DSH 0.2.3-alpha.2+：`^24.22.3 \|\| >=26.13.1`（上游强制）**；**DSH 0.2.2：≥ 24.9**；DSH ≤ 0.2.1：≥ 20（不支持 Node 18）。`.mjs` 高级模块依赖运行时的 `require(ESM)` 支持（Node ≥ 20.19 / ≥ 22.12 已内置；Node 24/26 自然满足）；插件自身代码仍保持 Node ≥ 20 的兼容性 |
+  | Node | **DSH 0.2.3-alpha.2+ / 0.3.0-rc.1：`^24.22.3 \|\| >=26.13.1`（上游强制）**；**DSH 0.2.2：≥ 24.9**；DSH ≤ 0.2.1：≥ 20（不支持 Node 18）。`.mjs` 高级模块依赖运行时的 `require(ESM)` 支持（Node ≥ 20.19 / ≥ 22.12 已内置；Node 24/26 自然满足）；插件自身代码仍保持 Node ≥ 20 的兼容性 |
 | 设置命名空间 | 0.1.7 起 = loader entry id（本 bundle 为 `include:dupguard`）；≤ 0.1.6 为 `dsh-dupguard`。1.6.0 起运行时自动选路，**无需按 DSH 版本换插件版本** |
 | 升级提示 | **0.1.7 起设置键从 `dsh-dupguard:` 变为 `dupguard:`**，升级后请在设置页重新保存一次（或把旧键内容手工挪到新键下）；**0.2.2-rc.1 起升级 DSH 前先把 Node 升到 ≥ 24.9** |
 
-  - 结论：**检测/截停 API 在 0.2.x 稳定，0.3.0-alpha.1 的加载/设置/会话状态集成也已实测**（0.3 尚未重跑真实契约套件）；**DSH 0.2.2-rc.1 起要求 Node ≥ 24.9**，且其 loader 在创建 runtime 时只读一次 `Config`
+  - 结论：**检测/截停 API 在 0.2.x 稳定，0.3.0-rc.1 的真实契约、加载、设置页、会话标题栏/状态与同源路由均已实测通过**；**DSH 0.2.2-rc.1 起要求 Node ≥ 24.9**，且其 loader 在创建 runtime 时只读一次 `Config`
   （启动期 schemastery 竞态会让设置命名空间缺失，该修复已随 **1.13.3** 发布；1.13.2 及更早只能重启尝试避开竞态，**刷新页面无效**）。
   桌面版与 CLI 同版本，上述 API 结论适用。
 - **旧版本配置直接沿用**：配置键自 1.0.0 起**只增不减、从未改名**（1.0.0 七项 → 1.0.2 `ignoredChars` → 1.4.0
@@ -107,7 +107,7 @@ dsh plugin --profile web add dsh-dupguard      # 把 web 换成你的 profile �
 - **多种复读形态**：单字符、词语、带空格 / 换行分隔、逐行、前缀后循环（默认去空白后检测）。
 - **思考守卫**：默认同时检测 reasoning（思考）文本，思考中的复读同样截停（`monitorReasoning: false` 可关）。
 - **思维链填充词提醒（可选，只提醒不截停）**：仅检测设置列表中的字符串（默认 `hmm / wait / hold on / actually / alternatively / let me`），设置页以 chip 列表增删；复用当前检测窗口、按**次/千字符**计算；达到阈值时提示「建议压缩上下文或新开会话」，不会截停输出。截停/决策卡优先级更高；开启系统通知时 Web 与桌面客户端都会收到。
-- **图形化设置页**（npm 常驻版）：与「通用设置 / 模型 / 插件 / Agent 预设」并列的「重复守卫」分节，可视化编辑
+  - **图形化设置页**（npm 常驻版）：与「通用设置 / 模型 / Agent 预设」并列的「重复守卫」分节，可视化编辑
   白名单与全部检测参数，改完即时生效并持久化。**顶部按使用场景分为 3 个分页**（布局类似 dsh-cost-meter 的设置页）：
 
   | 分页 | 内容 |
@@ -340,7 +340,7 @@ value      = clamp(required, 64, 1048576)
 
 - **窗口不在前台才触发**：最小化、切到其他标签页、或切到其他窗口（浏览器窗口仍露着但已失焦）都会弹；
   页面可见且聚焦时不弹，避免你正看着浮层时重复打扰。浏览器完全关闭时没有页面可发通知，这是浏览器页面通知的固有约束；
-- 桌面版的插件由应用独占管理（CLI 会被拒绝），所以要**在应用内「设置 → 插件」里更新**到带该功能的版本。
+- 桌面版的插件由应用独占管理（CLI 会被拒绝），所以要**在应用内「插件」页更新**到带该功能的版本。
 
 **通知上至少显示**：
 
@@ -491,11 +491,11 @@ Get-Content "$env:USERPROFILE\.dsh\dupgard\fillers.jsonl" -Encoding UTF8 -Tail 5
    ```
    —— 任一项显示「缺失」即为该服务未注入（旧 DSH 可能没有 `sessionTitle` / `workspaceRegistry`，
    此时通知仍会弹，只是工作区或会话名显示为占位文案）；
-3. 直接探测通道（在任意终端执行，返回 JSON 即正常）：
-   ```bash
-   node -e "fetch('http://127.0.0.1:3080/dsh-dupguard/notifications').then(r=>r.text()).then(t=>console.log(t.slice(0,200)))"
-   ```
-   返回空 404 ⇒ 宿主仍是旧代码（重启 `dsh web`）或插件未加载。
+  3. 在 DSH 页面打开开发者工具 Console，执行同源探测（返回 JSON 即正常）：
+     ```js
+     fetch('/dsh-dupguard/notifications').then(r => r.json()).then(console.log)
+     ```
+     DSH 0.3 起 Web 请求经过鉴权，**未认证的终端 `curl` / Node `fetch` 返回 401 是正常现象**。返回空 404 ⇒ 宿主仍是旧代码（重启 `dsh web`）或插件未加载。
 
 ### 命中阈值没有弹决策卡片？
 

@@ -67,7 +67,7 @@ The defaults work out of the box: **≥ 10 consecutive repeats** open the **deci
 (fenced code blocks, inline code and indented code blocks — all three handled alike) the threshold is relaxed **4×**. Tune it on the settings page — **no restart needed**
 (values are written back to `cordis.patch.yml`, and the host hot-reads it).
 
-> Desktop (Electron): **install from the app's Settings → Plugins page** (the `desktop` profile is managed exclusively by the app; the CLI is rejected).
+> Desktop (Electron): **install from the app's Plugins page** (since rc.1 plugin management is separate from the Settings window; the `desktop` profile is managed exclusively by the app and the CLI is rejected).
 > Uninstall / upgrade: `dsh plugin --profile web remove|update dsh-dupguard`; for other installation methods (local checkout via `--patch` mount /
 > dynamic plugin / manual patch layer / temporary disable) see [alternative installs](#alternative-installs).
 
@@ -76,13 +76,13 @@ The defaults work out of the box: **≥ 10 consecutive repeats** open the **deci
 | Item | Supported range |
 | --- | --- |
 | Host API | ≥ `0.1.1-rc.1` (declared under `dsh.compatibility` in `package.json`); one-command bundle install needs ≥ `0.1.2-rc.1` |
-  | Verified with local records | **DSH 0.3.0-alpha.1 (CLI / web profile, 2026-12-12; plugin load, settings page, session status/density, log dates and filler cooldown verified; real-contract suite not re-run)**, **DSH 0.2.3-alpha.4 (CLI / web profile, 2026-12-06; real-contract passed)**, **DSH 0.2.3-alpha.3 (CLI / web profile, 2026-12-06; header and status dialog verified)**, **DSH 0.2.2-rc.5 (CLI / web profile, re-checked 2026-11-19; real-contract and full verification also passed on rc.3 / rc.4 / rc.5)**; **DSH 0.2.2-rc.1 (CLI / web profile, re-checked 2026-11-05; the Config-backfill fix ships in 1.13.3)**; **DSH 0.2.1-rc.2 (CLI / web profile and desktop, re-checked 2026-10-20)**, **DSH 0.2.1-rc.1 (CLI / web profile, re-checked 2026-10-17)**, **DSH 0.2.0-rc.2 (CLI / web profile and desktop)**; `0.1.7-rc.2`, `0.1.7-rc.1`, `0.1.2-rc.1`, `0.1.1-rc.1` (see the corresponding CHANGELOG entries) |
+  | Verified with local records | **DSH 0.3.0-rc.1 (CLI / web profile, re-checked 2026-12-13; real-contract passed on dsh-llm 0.3.0-rc.1, plus plugin load, settings page, header/status, same-origin routes and log integration)**; **DSH 0.2.3-alpha.4 (CLI / web profile, 2026-12-06; real-contract passed)**, **DSH 0.2.3-alpha.3 (CLI / web profile, 2026-12-06; header and status dialog verified)**, **DSH 0.2.2-rc.5 (CLI / web profile, re-checked 2026-11-19; real-contract and full verification also passed on rc.3 / rc.4 / rc.5)**; **DSH 0.2.2-rc.1 (CLI / web profile, re-checked 2026-11-05; the Config-backfill fix ships in 1.13.3)**; **DSH 0.2.1-rc.2 (CLI / web profile and desktop, re-checked 2026-10-20)**, **DSH 0.2.1-rc.1 (CLI / web profile, re-checked 2026-10-17)**, **DSH 0.2.0-rc.2 (CLI / web profile and desktop)**; `0.1.7-rc.2`, `0.1.7-rc.1`, `0.1.2-rc.1`, `0.1.1-rc.1` (see the corresponding CHANGELOG entries) |
 | Earlier versions (no record in this repo) | `0.1.5-rc.2` and `0.1.6-alpha.2` were verified while in use, but the repository has no record from that time, so they are not counted in the list above |
-| Node | **DSH 0.2.3-alpha.2+: `^24.22.3 \|\| >=26.13.1` (enforced upstream)**; **DSH 0.2.2: ≥ 24.9**; DSH ≤ 0.2.1: ≥ 20 (Node 18 is not supported). `.mjs` advanced modules rely on the runtime's `require(ESM)` support (built in for Node ≥ 20.19 / ≥ 22.12; Node 24/26 satisfies it); the plugin itself stays Node ≥ 20 compatible |
+  | Node | **DSH 0.2.3-alpha.2+ / 0.3.0-rc.1: `^24.22.3 \|\| >=26.13.1` (enforced upstream)**; **DSH 0.2.2: ≥ 24.9**; DSH ≤ 0.2.1: ≥ 20 (Node 18 is not supported). `.mjs` advanced modules rely on the runtime's `require(ESM)` support (built in for Node ≥ 20.19 / ≥ 22.12; Node 24/26 satisfies it); the plugin itself stays Node ≥ 20 compatible |
 | Settings namespace | Since 0.1.7 it is the loader entry id (this bundle: `include:dupguard`); ≤ 0.1.6 used `dsh-dupguard`. Since 1.6.0 the route is chosen at runtime, so **there is no need to swap plugin versions per DSH version** |
 | Upgrade note | **Since 0.1.7 the settings key changed from `dsh-dupguard:` to `dupguard:`**; after upgrading, save once on the settings page (or move the old key's contents under the new key by hand). **Since DSH 0.2.2-rc.1, upgrade Node to ≥ 24.9 before upgrading DSH** |
 
-  - Conclusion: **the detection/stop API is stable across 0.2.x, and the load/settings/session-status integration was also verified on 0.3.0-alpha.1** (the real-contract suite was not re-run on 0.3); **DSH 0.2.2-rc.1 requires Node ≥ 24.9**, and its loader reads `Config`
+  - Conclusion: **the detection/stop API is stable across 0.2.x, and the real-contract suite, plugin load, settings page, header/status and same-origin routes were all verified on 0.3.0-rc.1**; **DSH 0.2.2-rc.1 requires Node ≥ 24.9**, and its loader reads `Config`
   only once when creating the runtime (a startup schemastery race makes the settings namespace disappear; the Config-backfill fix ships in **1.13.3**;
   1.13.2 and older can only try a restart to avoid the race — refreshing the page does not help). The desktop build ships the same version as the CLI, so all the API conclusions above apply.
 - **Existing configuration carries over as-is**: since 1.0.0 the keys have **only grown, never been renamed** (seven in 1.0.0 → `ignoredChars` in 1.0.2 → `skipCodeBlocks`/`codeBlockMultiplier` in 1.4.0 → `ignoredSubstrings` in 1.7.0 → `thresholdMode`/`thresholdByLength`/`advancedThresholdFile` in 1.8.0), the value ranges have
@@ -103,7 +103,7 @@ The defaults work out of the box: **≥ 10 consecutive repeats** open the **deci
 - **Many repetition shapes**: single characters, words, space / newline separated, line by line, and loops after a prefix (whitespace is stripped before detection by default).
 - **Reasoning guard**: reasoning text is monitored by default too, so loops in thinking are stopped as well (`monitorReasoning: false` turns this off).
 - **Reasoning filler-word alert (optional; warning only, never stops)**: only the configured list is checked (default `hmm / wait / hold on / actually / alternatively / let me`) and edited as chips in the settings page, reusing the current detection window and computing **occurrences per 1k chars**. When the threshold is reached it suggests compressing the context or starting a new session; output is never stopped. Stop/decision cards take priority; when system notifications are enabled, both the web and desktop clients receive them.
-- **Graphical settings page** (npm resident build): a `重复守卫` (repetition guard) section next to "General / Models / Plugins / Agent presets" where you can edit
+  - **Graphical settings page** (npm resident build): a `重复守卫` (repetition guard) section next to "General / Models / Agent presets" where you can edit
   the ignore list and all detection parameters visually; changes apply immediately and are persisted. **Three top tabs split the page by task** (similar to dsh-cost-meter):
 
   | Page | Contents |
@@ -337,7 +337,7 @@ Two practical notes:
 
 - **It only fires when the window is not in the foreground**: minimising, switching to another tab, or switching to another window (the browser window is still visible but unfocused) all trigger it;
   it does not fire while the page is visible and focused, to avoid interrupting you while you are looking at the overlay. When the browser is fully closed there is no page to send a notification — an inherent constraint of browser page notifications;
-- the desktop build's plugins are managed exclusively by the app (the CLI is rejected), so **update inside the app's Settings → Plugins** to a version that has this feature.
+- the desktop build's plugins are managed exclusively by the app (the CLI is rejected), so **update from the app's Plugins page** to a version that has this feature.
 
 **Notice fields at minimum**:
 
@@ -485,11 +485,11 @@ Check three places in order (the host half is loaded only at process start, so *
    ```
    — if any item says `缺失` (missing), that service was not injected (older DSH may lack `sessionTitle` / `workspaceRegistry`;
    the notice still pops, it just shows placeholder text for the workspace or session name);
-3. probe the channel directly (run it in any terminal; JSON back means it is fine):
-   ```bash
-   node -e "fetch('http://127.0.0.1:3080/dsh-dupguard/notifications').then(r=>r.text()).then(t=>console.log(t.slice(0,200)))"
-   ```
-   an empty 404 ⇒ the host is still running the old code (restart `dsh web`) or the plugin is not loaded.
+  3. probe the channel from the DSH page's DevTools Console (JSON back means it is fine):
+     ```js
+     fetch('/dsh-dupguard/notifications').then(r => r.json()).then(console.log)
+     ```
+     Since DSH 0.3, Web requests go through authentication; **an unauthenticated terminal `curl` / Node `fetch` returning 401 is expected**. An empty 404 ⇒ the host is still running the old code (restart `dsh web`) or the plugin is not loaded.
 
 ### No decision card after hitting the threshold?
 

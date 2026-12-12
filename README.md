@@ -18,6 +18,10 @@
 
 ## 截图
 
+| 会话顶部：本会话守卫 / 会话状态 | 会话状态：填充词分项 |
+| --- | --- |
+| ![会话顶部的本会话守卫与会话状态](screenshots/10-session-guard-controls.png) | ![会话状态中的填充词分项](screenshots/11-session-status-density.png) |
+
 | 截停通知（可选择是否继续） | 被截停的那一轮：输出停在阈值处 |
 | --- | --- |
 | ![截停通知卡](screenshots/01-stop-notice.png) | ![被截停的那一轮](screenshots/02-subagent-stopped.png) |
@@ -38,7 +42,7 @@
 | --- | --- |
 | ![设置页：思维链填充词提醒](screenshots/08-settings-filler-alert.png) | ![设置页：最近记录](screenshots/09-settings-recent-logs.png) |
 
-> 9 张图的展示顺序同时声明在 [screenshots.json](screenshots.json)（供插件市场 / 商店读取）；截图中的工作区路径已打码。
+> 11 张图的展示顺序同时声明在 [screenshots.json](screenshots.json)（供插件市场 / 商店读取）；顶部功能截图使用测试会话，未包含个人信息。
 > 第 7 张取自桌面版（Electron），通知署名是应用本身；网页版的通知由浏览器转发，署名是浏览器。
 
 ## 快速开始
@@ -619,7 +623,7 @@ HTTP 路由的列表/动作/幂等/跨站拒绝/非法请求，以及「一次�
 │   ├── stress-real-invariant.mjs   # 压力：真实 DSH 契约校验（invariant 或真实 cordis 瀑布 + 真实 BlockAssembler）
 │   ├── experiment-cancel.mjs       # 诊断实验（不进 CI）：验证截停不阻塞于底层流取消
 │   └── experiment-inspect-patch.mjs # 诊断实验：standing-mount 补丁的多代并存行为
-├── screenshots/                # README 截图（9 张）
+├── screenshots/                # README 截图（11 张）
 ├── screenshots.json            # 截图展示顺序（插件市场 / 商店读取）
 ├── .github/workflows/          # ci.yml（Node 20/22/24 跑 npm test）+ publish.yml（v* 标签发布 npm）
 ├── cordis.patch.yml            # bundle 补丁层（dsh.bundle.patch：插入宿主行）

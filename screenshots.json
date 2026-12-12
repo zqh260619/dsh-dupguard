@@ -1,5 +1,7 @@
-[
-  "screenshots/01-stop-notice.png",
+  [
+    "screenshots/10-session-guard-controls.png",
+    "screenshots/11-session-status-density.png",
+    "screenshots/01-stop-notice.png",
   "screenshots/02-subagent-stopped.png",
   "screenshots/03-settings-repeat-counts.png",
   "screenshots/04-settings-length-table.png",

@@ -16,6 +16,10 @@
 
 ## Screenshots
 
+| Conversation header: this-session guard / session status | Session status: filler breakdown |
+| --- | --- |
+| ![This-session guard and session status in the header](screenshots/10-session-guard-controls.png) | ![Filler breakdown in session status](screenshots/11-session-status-density.png) |
+
 | Stop notice (you choose whether to continue) | The stopped turn: output stops at the threshold |
 | --- | --- |
 | ![Stop notice card](screenshots/01-stop-notice.png) | ![The stopped turn](screenshots/02-subagent-stopped.png) |
@@ -36,7 +40,7 @@
 | --- | --- |
 | ![Settings page: reasoning filler-word alert](screenshots/08-settings-filler-alert.png) | ![Settings page: recent records](screenshots/09-settings-recent-logs.png) |
 
-> All 9 screenshots are also listed in [screenshots.json](screenshots.json) for plugin marketplaces/stores; workspace paths in the screenshots are redacted.
+> All 11 screenshots are also listed in [screenshots.json](screenshots.json) for plugin marketplaces/stores; the header screenshots use a test session and contain no personal information.
 > The seventh image comes from the desktop (Electron) build, so the notification is attributed to the app itself; in the web build the browser forwards the notification and is credited instead.
 
 ## Quick Start
@@ -615,7 +619,7 @@ installation, and **in-repo `node_modules`** in that order); when not found it p
 │   ├── stress-real-invariant.mjs   # stress: real DSH contract check (invariant or a real cordis waterfall + real BlockAssembler)
 │   ├── experiment-cancel.mjs       # diagnostic experiment (not in CI): proves stopping does not block on cancelling the underlying stream
 │   └── experiment-inspect-patch.mjs # diagnostic experiment: multi-generation behaviour of the standing-mount patch
-├── screenshots/                # README screenshots (9)
+├── screenshots/                # README screenshots (11)
 ├── screenshots.json            # screenshot display order (read by plugin marketplaces / stores)
 ├── .github/workflows/          # ci.yml (npm test on Node 20/22/24) + publish.yml (release npm on v* tags)
 ├── cordis.patch.yml            # bundle patch layer (dsh.bundle.patch: inserts the host line)

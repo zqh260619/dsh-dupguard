@@ -222,7 +222,12 @@ const DICT = {
   sessionGuardBusy: '处理中…',
   sessionGuardUnavailable: '本会话状态通道不可用。',
   sessionGuardFailed: '操作失败：',
-  sessionGuardClose: '关闭状态',
+    sessionGuardClose: '关闭状态',
+    updateNoticeTitle: '「会话状态」弹窗的 DSH 版本提示',
+    updateNoticeBody: '「会话状态」弹窗的最低建议 DSH 版本为 {min}（推荐 {recommended} 或更新）。低于该版本时该弹窗可能显示异常；其它检测、截停与设置功能仍可正常使用，本插件不会强制限制 DSH 版本。',
+    updateNoticeVersionLow: '当前 DSH 版本：{version}（低于最低建议版本）',
+    updateNoticeVersionUnknown: '未能读取当前 DSH 版本；如果「会话状态」弹窗无法正常显示，请升级 DSH。',
+    updateNoticeDismiss: '知道了',
   noticeSending: '正在发送…',
   noticeEmptyUnit: '（空字符串/纯空白）',
   noticeDecisionTitle: '检测到疑似复读（输出继续）',
@@ -578,15 +583,18 @@ async function main() {
 
   const harness = createHarness()
   plugin.apply(harness.ctx)
-  // 现在注册三个槽位：设置分节 + 会话标题栏入口 + 截停通知浮层。
-  assert.strictEqual(harness.registrations.length, 3, '应注册 settings.section、conversation.session.header.actions 与 shell.overlay 三个槽位')
+    // 现在注册四个槽位：设置分节 + 会话标题栏入口 + 截停通知浮层 + 更新提示浮层。
+    assert.strictEqual(harness.registrations.length, 4, '应注册 settings.section、conversation.session.header.actions 与两个 shell.overlay 槽位')
   entry = harness.registrations.find((item) => item.options.name === 'settings.section')
   assert.ok(entry !== undefined, '应注册 settings.section 槽位，实际：' +
     harness.registrations.map((item) => item.options.name).join(','))
-  const noticeEntry = harness.registrations.find((item) => item.options.name === 'shell.overlay')
-  assert.ok(noticeEntry !== undefined, '应注册 shell.overlay 截停通知浮层')
-  assert.strictEqual(noticeEntry.options.id, 'dupguard-stop-notice')
-  assert.strictEqual(typeof noticeEntry.component, 'function', '浮层应有组件')
+    const noticeEntry = harness.registrations.find((item) => item.options.name === 'shell.overlay' && item.options.id === 'dupguard-stop-notice')
+    assert.ok(noticeEntry !== undefined, '应注册 shell.overlay 截停通知浮层')
+    assert.strictEqual(noticeEntry.options.id, 'dupguard-stop-notice')
+    assert.strictEqual(typeof noticeEntry.component, 'function', '浮层应有组件')
+    const updateEntry = harness.registrations.find((item) => item.options.name === 'shell.overlay' && item.options.id === 'dupguard-update-notice')
+    assert.ok(updateEntry !== undefined, '应注册 shell.overlay 更新提示浮层')
+    assert.strictEqual(typeof updateEntry.component, 'function', '更新提示浮层应有组件')
   const userActionsEntry = harness.registrations.find((item) => item.options.name === 'conversation.session.header.actions')
   assert.ok(userActionsEntry !== undefined, '应注册会话标题栏状态入口')
   assert.strictEqual(userActionsEntry.options.id, 'dupguard-session-guard')
@@ -718,9 +726,48 @@ async function main() {
     } finally {
       global.fetch = previousFetch
     }
-  }
+    }
 
-  remount()
+    // C0.6：更新后首次打开的一次性 DSH 版本提示（仅低版本/未知版本显示，不限制加载）。
+    {
+      const buildMark = /const BUILD_MARK = '([^']+)'/.exec(clientSource)[1]
+      const stored = new Map()
+      global.window.localStorage = {
+        getItem: (key) => (stored.has(key) ? stored.get(key) : null),
+        setItem: (key, value) => { stored.set(key, String(value)) },
+      }
+      try {
+        const updateProps = updateEntry.options.inject()
+        global.window.__DSH_BOOT__ = { release: { version: '0.3.0-rc.4' } }
+        remount()
+        assert.strictEqual(render(updateEntry.component, updateProps), null, '已满足最低建议版本时不显示提示')
+        global.window.__DSH_BOOT__ = { release: { version: '0.2.3-alpha.3' } }
+        remount()
+        assert.strictEqual(render(updateEntry.component, updateProps), null, '等于最低建议版本时不显示提示')
+        global.window.__DSH_BOOT__ = { release: { version: '0.2.2-rc.5' } }
+        remount()
+        let updateTree = render(updateEntry.component, updateProps)
+        assert.ok(updateTree !== null, '低于最低建议版本时应显示一次性提示')
+        const updateText = textOf(updateTree)
+        assert.ok(updateText.includes(DICT.updateNoticeTitle), '应显示版本提示标题')
+        assert.ok(updateText.includes('0.2.3-alpha.3') && updateText.includes('0.3.0-rc.4'), '应给出最低与推荐 DSH 版本')
+        assert.ok(updateText.includes('当前 DSH 版本：0.2.2-rc.5'), '应显示当前 DSH 版本')
+        assert.ok(updateText.includes(DICT.updateNoticeDismiss), '应提供关闭按钮')
+        const dismiss = collect(updateTree, (node) => node.type === 'button' && node.props['data-dupguard-update-dismiss'] === '1')[0]
+        assert.ok(dismiss !== undefined, '应有知道了按钮')
+        dismiss.props.onClick()
+        updateTree = render(updateEntry.component, updateProps)
+        assert.strictEqual(updateTree, null, '关闭后同一次更新不再显示')
+        assert.strictEqual(stored.get('dsh-dupguard:update-notice:last-build'), buildMark, '应记录已提示的插件构建版本')
+        ok('更新提示：低版本 DSH 首次显示一次，已满足版本不打扰，不强制限制加载')
+      } finally {
+        delete global.window.__DSH_BOOT__
+        delete global.window.localStorage
+        remount()
+      }
+    }
+
+    remount()
   props = entry.options.inject()
   assert.strictEqual(props.api, undefined, 'props 不应再暴露 connection.api')
   assert.strictEqual(typeof props.controller.set, 'function')

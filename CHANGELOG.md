@@ -2,6 +2,12 @@
 
 本文件遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [未发布]
+
+### Added
+
+- 插件更新后首次打开 DSH 时，如果当前 DSH 低于「会话状态」弹窗的最低建议版本 `0.2.3-alpha.3`（推荐 `0.3.0-rc.4` 或更新）或无法读取版本，会在屏幕中央显示一次性提示；关闭后同一插件版本不再提示。不加入 `engines.dsh` 强制限制，旧版 DSH 的其余功能继续可用。
+
 ## [1.16.6] - 2026-12-12
 
 ### Added

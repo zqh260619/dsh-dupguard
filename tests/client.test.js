@@ -226,7 +226,6 @@ const DICT = {
     updateNoticeTitle: '「会话状态」弹窗的 DSH 版本提示',
     updateNoticeBody: '「会话状态」弹窗的最低建议 DSH 版本为 {min}（推荐 {recommended} 或更新）。低于该版本时该弹窗可能显示异常；其它检测、截停与设置功能仍可正常使用，本插件不会强制限制 DSH 版本。',
     updateNoticeVersionLow: '当前 DSH 版本：{version}（低于最低建议版本）',
-    updateNoticeVersionUnknown: '未能读取当前 DSH 版本；如果「会话状态」弹窗无法正常显示，请升级 DSH。',
     updateNoticeDismiss: '知道了',
   noticeSending: '正在发送…',
   noticeEmptyUnit: '（空字符串/纯空白）',
@@ -744,6 +743,9 @@ async function main() {
         global.window.__DSH_BOOT__ = { release: { version: '0.2.3-alpha.3' } }
         remount()
         assert.strictEqual(render(updateEntry.component, updateProps), null, '等于最低建议版本时不显示提示')
+        global.window.__DSH_BOOT__ = { release: {} }
+        remount()
+        assert.strictEqual(render(updateEntry.component, updateProps), null, '无法读取 DSH 版本时不显示提示')
         global.window.__DSH_BOOT__ = { release: { version: '0.2.2-rc.5' } }
         remount()
         let updateTree = render(updateEntry.component, updateProps)

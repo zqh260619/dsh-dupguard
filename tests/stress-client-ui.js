@@ -151,7 +151,13 @@ const fieldError = (tree, key) => {
   const node = collect(fieldNode(tree, key), (item) => item.props.className === 'dg-field-error')[0]
   return node === undefined ? null : textOf(node)
 }
-const chipTexts = (tree) => collect(tree, (node) => node.props.className === 'dg-chip').map((node) => textOf(node.children[0]))
+  // 只统计白名单分组（默认开启的填充词提醒也会渲染第二组 dg-chip）。
+  const chipTexts = (tree) => {
+    const firstGroup = collect(tree, (node) => node.props['data-dupguard-whitelist-chips'] === '1')[0]
+    return firstGroup === undefined
+      ? []
+      : collect(firstGroup, (node) => node.props.className === 'dg-chip').map((node) => textOf(node.children[0]))
+  }
 const statusText = (tree) => collect(tree, (node) => node.props.className === 'dg-note').map(textOf).join(' | ')
 
 // ---------------------------------------------------------------- 加载 bundle

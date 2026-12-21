@@ -111,7 +111,12 @@ const fieldError = (tree, key) => {
   const node = collect(fieldNode(tree, key), (item) => item.props.className === 'dg-field-error')[0]
   return node === undefined ? null : textOf(node)
 }
-const chipTexts = (tree) => collect(tree, (node) => node.props.className === 'dg-chip').map((node) => textOf(node.children[0]))
+  const chipTexts = (tree) => {
+    const firstGroup = collect(tree, (node) => node.props['data-dupguard-whitelist-chips'] === '1')[0]
+    return firstGroup === undefined
+      ? []
+      : collect(firstGroup, (node) => node.props.className === 'dg-chip').map((node) => textOf(node.children[0]))
+  }
 // 白名单只有一个输入框（字符与片段共用，写入时自动分类）。
 const whitelistInput = (tree) => collect(tree, (node) => node.props.id === 'dg-whitelist-input')[0]
 // 片段行内错误：不在 .dg-field 内，取最后一个 dg-field-error。
@@ -333,7 +338,7 @@ const DEFAULTS = {
   stripWhitespace: true,
   skipCodeBlocks: true,
   monitorReasoning: true,
-  monitorReasoningFillers: false,
+    monitorReasoningFillers: true,
   reasoningFillerPatterns: 'hmm, wait, hold on, actually, alternatively, let me',
   reasoningFillerThresholdPerK: 15,
   monitorToolArguments: false,
@@ -1399,7 +1404,7 @@ async function main() {
     assert.strictEqual(fileInput(), undefined, 'simple 模式不显示模块路径')
     assert.ok(collect(tree, (node) => node.props.id === 'dg-threshold')[0] !== undefined, '简单模式应显示基础阈值')
     assert.ok(collect(tree, (node) => node.props.id === 'dg-maxUnitLength')[0] !== undefined, '简单模式应显示最大单元长度')
-    assert.strictEqual(collect(tree, (node) => node.props.className === 'dg-num').length, 6, '简单模式应有 6 个数值项（4 个检测参数 + 2 个决策参数）')
+      assert.strictEqual(collect(tree, (node) => node.props.className === 'dg-num').length, 7, '简单模式应有 7 个数值项（含默认开启的填充词阈值 + 2 个决策参数）')
 
     // 切到分段表模式：写入模式 + 显示 1 行（起始 1 / 终止 80 / 次数 10）+ 最大单元长度改为只读派生
     before = harness.calls.length
@@ -1422,8 +1427,8 @@ async function main() {
       '分段表模式不应再有最小单元长度输入框（起始固定为 1）',
     )
     assert.strictEqual(
-      collect(tree, (node) => String(node.props.className) === 'dg-num').length, 3,
-      '分段表模式应剩代码块倍数与 2 个决策参数（表格单元格用 dg-num dg-cell）',
+        collect(tree, (node) => String(node.props.className) === 'dg-num').length, 4,
+        '分段表模式应剩代码块倍数、默认开启的填充词阈值与 2 个决策参数（表格单元格用 dg-num dg-cell）',
     )
     assert.strictEqual(autoMaxUnitText(tree), '80', '派生值应显示在底部诊断行（末行终止 80）')
     assert.strictEqual(collect(tree, (node) => node.props.id === 'dg-threshold')[0], undefined, 'table 模式不应显示基础阈值')
@@ -1787,25 +1792,26 @@ async function main() {
     let tree = render(entry.component, props)
     await flush()
     tree = render(entry.component, props)
-    const toggle = switchButton(tree, 'monitorReasoningFillers')
-    assert.ok(toggle !== undefined, '应有思维链填充词开关')
-    assert.strictEqual(toggle.props['aria-checked'], false, '默认应关闭')
-    toggle.props.onClick()
-    await settle()
-    tree = render(entry.component, props)
-    assert.strictEqual(switchButton(tree, 'monitorReasoningFillers').props['aria-checked'], true)
-    assert.ok(collect(tree, (node) => node.props.id === 'dg-filler-input').length > 0, '开启后应显示填充词添加输入框')
-    assert.ok(collect(tree, (node) => node.type === 'span' && node.props.className === 'dg-chip').length >= 1, '默认填充词应以 chip 展示')
+      const toggle = switchButton(tree, 'monitorReasoningFillers')
+      assert.ok(toggle !== undefined, '应有思维链填充词开关')
+      assert.strictEqual(toggle.props['aria-checked'], true, '默认应开启')
+      assert.ok(collect(tree, (node) => node.props.id === 'dg-filler-input').length > 0, '默认开启时应显示填充词添加输入框')
+      assert.ok(collect(tree, (node) => node.type === 'span' && node.props.className === 'dg-chip').length >= 1, '默认填充词应以 chip 展示')
       assert.strictEqual(numberInput(tree, 'reasoningFillerThresholdPerK').props.value, '15', '频率阈值默认 15')
     const fillerInput = collect(tree, (node) => node.props.id === 'dg-filler-input')[0]
     fillerInput.props.onChange({ target: { value: 'um' } })
     tree = render(entry.component, props)
     collect(tree, (node) => node.type === 'button' && node.props.id === 'dg-filler-add')[0].props.onClick()
     await settle()
-    assert.ok(harness.calls.some((call) => call[0] === 'set' && call[1] === 'reasoningFillerPatterns' &&
-      String(call[2]).indexOf('um') !== -1), '添加后应写入填充词列表')
-    assert.ok(harness.calls.some((call) => call[0] === 'set' && call[1] === 'monitorReasoningFillers' && call[2] === true))
-    ok('设置页：思维链填充词开关、列表与频率阈值')
+      assert.ok(harness.calls.some((call) => call[0] === 'set' && call[1] === 'reasoningFillerPatterns' &&
+        String(call[2]).indexOf('um') !== -1), '添加后应写入填充词列表')
+      toggle.props.onClick()
+      await settle()
+      tree = render(entry.component, props)
+      assert.strictEqual(switchButton(tree, 'monitorReasoningFillers').props['aria-checked'], false, '点击后应可关闭')
+      assert.ok(harness.calls.some((call) => call[0] === 'set' && call[1] === 'monitorReasoningFillers' && call[2] === false),
+        '关闭应写入 monitorReasoningFillers=false')
+      ok('设置页：思维链填充词开关、列表与频率阈值')
   }
 
   // C14.6：通知与日志页的最近记录查看器（两个列表 + 脱敏提示）。

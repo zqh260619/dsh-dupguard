@@ -106,7 +106,7 @@ dsh plugin --profile web add dsh-dupguard      # 把 web 换成你的 profile �
   `finish(stop)`，已生成内容正常提交为助手消息，不污染会话日志。
 - **多种复读形态**：单字符、词语、带空格 / 换行分隔、逐行、前缀后循环（默认去空白后检测）。
 - **思考守卫**：默认同时检测 reasoning（思考）文本，思考中的复读同样截停（`monitorReasoning: false` 可关）。
-- **思维链填充词提醒（可选，只提醒不截停）**：仅检测设置列表中的字符串（默认 `hmm / wait / hold on / actually / alternatively / let me`），设置页以 chip 列表增删；复用当前检测窗口、按**次/千字符**计算；达到阈值时提示「建议压缩上下文或新开会话」，不会截停输出。截停/决策卡优先级更高；开启系统通知时 Web 与桌面客户端都会收到。
+  - **思维链填充词提醒（默认开启，只提醒不截停）**：仅检测设置列表中的字符串（默认 `hmm / wait / hold on / actually / alternatively / let me`），设置页以 chip 列表增删；复用当前检测窗口、按**次/千字符**计算；达到阈值时提示「建议压缩上下文或新开会话」，不会截停输出。可在设置中关闭。截停/决策卡优先级更高；开启系统通知时 Web 与桌面客户端都会收到。
   - **图形化设置页**（npm 常驻版）：与「通用设置 / 模型 / Agent 预设」并列的「重复守卫」分节，可视化编辑
   白名单与全部检测参数，改完即时生效并持久化。**顶部按使用场景分为 3 个分页**（布局类似 dsh-cost-meter 的设置页）：
 
@@ -169,7 +169,7 @@ dsh plugin --profile web add dsh-dupguard      # 把 web 换成你的 profile �
 | `ignoredChars` | `['-', '\|']` | 逐字符白名单（Markdown 表格分隔行不计入）。条目必须**是单个字符**（按 Unicode 码点）；多字符 / 空条目运行时丢弃并告警。**设置页与下一个字段共用一个输入框** |
 | `ignoredSubstrings` | `[]` | **片段白名单（多字符）**：整段字面量匹配（区分大小写、不支持正则），命中时**先整段剔除**，再走去空白与逐字符规则，长片段优先。每项 ≤ 64 码点、最多 64 项。**代价**：跨增量匹配需每块保留（最长片段 − 1）个字符不参与检测。**设置页与上一个字段共用一个输入框**：填 1 个码点且非空白 ⇒ 自动进 `ignoredChars`，其余（多字符片段、单字符空白）⇒ 自动进 `ignoredSubstrings`；多个条目用空格 / 逗号分隔（`- \|` 加两条，`-\|` 是一个片段） |
 | `monitorReasoning` | `true` | 同时检测思考（reasoning）文本；只检测可见输出时置 `false` |
-| `monitorReasoningFillers` | `false` | 思维链填充词提醒总开关；默认关闭，开启后只提醒、不截停 |
+| `monitorReasoningFillers` | `true` | 思维链填充词提醒总开关；默认开启，只提醒、不截停，可关闭 |
 | `reasoningFillerPatterns` | `hmm, wait, hold on, actually, alternatively, let me` | 仅检测此列表中的字面量；逗号/换行/分号分隔，最多 16 项、每项 64 码点，大小写不敏感；英文按词边界（`wait` 不会命中 `await`）；留空表示不检测 |
 | `reasoningFillerThresholdPerK` | `15` | 频率阈值（次/千字符）；复用当前 `detectionWindow`，至少观察 1000 字符后判断；同一会话两次提醒至少间隔 60 秒；达到阈值只弹提醒并建议压缩上下文/新开会话 |
 | `monitorToolArguments` | `false` | 同时检测工具调用参数（JSON / base64 里重复字符常见，默认关） |
@@ -581,7 +581,7 @@ npm run verify  # 一条命令跑完：npm test + stress + sandbox:selftest + au
 | `tests/stress-client-ui.js` | 设置页 500 条白名单、1000 次混合操作、写应答乱序、churn、挂载泄漏 |
 | `tests/stress-real-invariant.mjs` | 真实 DSH 契约校验（invariant 或真实 cordis 瀑布 + 真实 BlockAssembler），8 用例 |
 
-其中 `tests/filler.test.js` 覆盖思维链填充词列表解析、词边界/大小写、频率阈值、窗口复用、只检测 reasoning、默认关闭，以及普通截停优先时不产生填充词提醒。`tests/notify.test.js` 覆盖截停通知的完整链路：队列上限与状态流转、工作区/会话标题解析（含 Windows
+其中 `tests/filler.test.js` 覆盖思维链填充词列表解析、词边界/大小写、频率阈值、窗口复用、只检测 reasoning、默认开启，以及普通截停优先时不产生填充词提醒。`tests/notify.test.js` 覆盖截停通知的完整链路：队列上限与状态流转、工作区/会话标题解析（含 Windows
 路径归一与缺服务降级）、继续指令消息构造（优先复用 DSH 的 `createUserMessage`，缺失时按同形构造）、
 HTTP 路由的列表/动作/幂等/跨站拒绝/非法请求，以及「一次真实截停 → 通知入队 → 用户点发送 → 宿主注入」的端到端。
 
@@ -678,7 +678,7 @@ loader 的 `unwrapExports` 兼容；相对路径以 profile 目录为基准）�
 
 ## 已知限制
 
-- **思维链填充词提醒只监控当前流的 reasoning，不回扫历史会话**；它只提醒、不截停，默认关闭，不是质量评分。默认频率阈值 15/千字符，至少观察 1000 字符后才判断，同一会话两次提醒至少间隔 60 秒；检测窗口是自动派生的（通常数千字符），如果想抓局部密集爆发，可把阈值调低（例如 10/千字符）。
+- **思维链填充词提醒只监控当前流的 reasoning，不回扫历史会话**；它只提醒、不截停，默认开启，不是质量评分。默认频率阈值 15/千字符，至少观察 1000 字符后才判断，同一会话两次提醒至少间隔 60 秒；检测窗口是自动派生的（通常数千字符），如果想抓局部密集爆发，可把阈值调低（例如 10/千字符）。
 - 阈值语义为 `>= threshold`：第 10 次重复出现时即进入**决策卡片**（无通知通道/关闭决策时直接停止）；重复 9 次及以下不触发。
 - 停止时若恰有未闭合的工具调用块（顺序输出块的适配器几乎不可能），该块会按已累积参数闭合并可能被执行；
   协议新增 `ContentBlock` 类型时，截停收尾对未知块类型只能按 tool-call 兜底并打印一次性告警

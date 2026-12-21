@@ -4,7 +4,7 @@
 // dupguard 思维链填充词提醒测试
 //
 // 覆盖：列表解析/词边界/非重叠计数、频率阈值、窗口复用、只检测 reasoning、
-// 默认关闭、同 chunk 普通重复优先（不产生 filler 提醒）。
+// 默认开启、可关闭、同 chunk 普通重复优先（不产生 filler 提醒）。
 // ============================================================================
 
 const assert = require('node:assert')
@@ -68,6 +68,11 @@ async function runGuard(text, runtime, blockType) {
 
 async function main() {
   console.log('dupguard 思维链填充词提醒测试')
+
+  await test('默认开启，频率阈值 15/千字符', () => {
+    assert.strictEqual(engine.DEFAULT_CONFIG.monitorReasoningFillers, true)
+    assert.strictEqual(engine.DEFAULT_CONFIG.reasoningFillerThresholdPerK, 15)
+  })
 
   await test('列表解析：分隔符/大小写去重/空列表', () => {
     assert.strictEqual(engine.DEFAULT_CONFIG.reasoningFillerThresholdPerK, 15, '默认频率阈值应为 15/千字符')

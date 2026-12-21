@@ -2,6 +2,12 @@
 
 本文件遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [未发布]
+
+### Changed
+
+- 思维链填充词提醒改为**默认开启**（原默认关闭）；仍然只提醒、不截停，可在设置页关闭；已有用户显式保存的设置保持不变。
+
 ## [1.16.7] - 2026-12-17
 
 ### Added

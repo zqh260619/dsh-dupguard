@@ -500,10 +500,11 @@ function createHarness(mode = 'legacy', options = {}) {
     get: (name) => {
       if (name === 'connection') return { isLoopback: true }
       // 与 cordis 一致：只有已注册的服务可被 get 取到。
-      if (mode === 'remote' || mode === 'remote-dotted') {
-        if (name === 'remote') return remoteService
-        if (name === 'remote.settings') return remoteService.settings
-      }
+        if (mode === 'remote' || mode === 'remote-dotted') {
+          if (name === 'remote') return remoteService
+          if (mode === 'remote' && name === 'remote:settings') return remoteService.settings
+          if (mode === 'remote-dotted' && name === 'remote.settings') return remoteService.settings
+        }
       return undefined
     },
     effect: (fn) => {
@@ -535,9 +536,12 @@ function createHarness(mode = 'legacy', options = {}) {
         } else if (key === 'remote') {
           if (mode !== 'remote' && mode !== 'remote-dotted') return () => {}
           scope.remote = remoteService
-        } else if (key === 'remote.settings') {
-          if (mode !== 'remote' && mode !== 'remote-dotted') return () => {}
-          scope['remote.settings'] = remoteService.settings
+          } else if (key === 'remote:settings') {
+            if (mode !== 'remote') return () => {}
+            scope['remote:settings'] = remoteService.settings
+          } else if (key === 'remote.settings') {
+            if (mode !== 'remote-dotted') return () => {}
+            scope['remote.settings'] = remoteService.settings
         } else return () => {}
       }
       // 忠实模拟 cordis：父服务未被显式声明时，作用域里没有 remote。
@@ -1153,11 +1157,15 @@ async function main() {
     const remote = createHarness('remote')
     plugin.apply(remote.ctx)
     assert.strictEqual(sections(remote).length, 1, '只有 remote.settings 时也应注册设置分节')
-    // 回归：必须同时声明父服务与点号服务。只声明 'remote.settings' 时，
-    // 注入作用域里没有 scope.remote（1.6.0 在 0.1.7 上设置页停在「加载中」的根因）。
-    assert.ok(
-      remote.injectCalls.some((keys) => keys.includes('remote') && keys.includes('remote.settings')),
-      '应同时注入 remote 与 remote.settings，实际：' + JSON.stringify(remote.injectCalls),
+      // DSH 0.4+ 的关联服务键名是 remote:settings；同时仍需注入父服务 remote。
+      // 旧点号键 remote.settings 作为旧版 DSH 的回退也保留。
+      assert.ok(
+        remote.injectCalls.some((keys) => keys.includes('remote') && keys.includes('remote:settings')),
+        '应注入 remote 与 remote:settings，实际：' + JSON.stringify(remote.injectCalls),
+      )
+      assert.ok(
+        remote.injectCalls.some((keys) => keys.includes('remote') && keys.includes('remote.settings')),
+        '应保留旧点号键回退，实际：' + JSON.stringify(remote.injectCalls),
     )
     const remoteEntry = sections(remote)[0]
     const remoteProps = remoteEntry.options.inject()
@@ -1303,7 +1311,7 @@ async function main() {
     ok('无设置服务时仍激活并渲染')
   }
 
-  // ---- F：只有点号键暴露（服务面形态差异）时仍能接上 ----
+    // ---- F：旧版只识别点号键（DSH 0.1.7–0.3 形态）时仍能接上 ----
   {
     const dotted = createHarness('remote-dotted')
     plugin.apply(dotted.ctx)
@@ -1317,7 +1325,7 @@ async function main() {
       '仅暴露点号键时也应读到设置值（作用域形态差异不应导致停机）',
     )
     dotted.dispose()
-    ok('仅暴露 remote.settings 点号键时仍能接入')
+      ok('旧版仅支持 remote.settings 点号键时仍能接入')
   }
 
   // C10：白名单合并输入框 —— 片段整段加入（不按码点拆分）、单字符自动进字符表、

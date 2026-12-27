@@ -2,6 +2,13 @@
 
 本文件遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [未发布]
+
+### Changed
+
+- 适配 DSH 0.4 的 Cordis 关联服务键名：优先注入 `remote:settings`，同时保留旧点号键 `remote.settings` 回退，兼容旧版 DSH；重复的事件监听会去重。
+- 兼容性记录更新到 DSH `0.4.0-rc.1`（真实契约与设置/状态/同源路由实测）。
+
 ## [1.16.8] - 2026-12-21
 
 ### Changed
